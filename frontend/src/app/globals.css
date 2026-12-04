@@ -1,0 +1,106 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+:root {
+  --fondo-canvas: #eef2f6;
+  --superficie-tarjeta: #ffffff;
+  --texto-principal: #0f172a;
+  --texto-secundario: #334155;
+  --acento-ejecutivo: #163a70;
+  --sidebar-marino: #0f2342;
+  --meta-esmeralda: #047857;
+  --proceso-ambar: #b45309;
+  --alerta-carmesi: #be123c;
+  --ease-out-quart: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+body {
+  background-color: var(--fondo-canvas);
+  color: var(--texto-principal);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.numeros-tabulares {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes acceso-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes acceso-alerta-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes acceso-fade-suave {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.acceso-aparecer {
+  animation: acceso-entrada 260ms var(--ease-out-quart) both;
+}
+
+.acceso-aparecer-2 {
+  animation: acceso-entrada 280ms var(--ease-out-quart) 50ms both;
+}
+
+.acceso-aparecer-3 {
+  animation: acceso-entrada 280ms var(--ease-out-quart) 100ms both;
+}
+
+.acceso-alerta {
+  animation: acceso-alerta-entrada 180ms var(--ease-out-quart) both;
+}
+
+.acceso-btn-icono {
+  transition: transform 200ms var(--ease-out-quart);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .acceso-btn-primario:hover:not(:disabled) .acceso-btn-icono {
+    transform: translateX(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acceso-aparecer,
+  .acceso-aparecer-2,
+  .acceso-aparecer-3,
+  .acceso-alerta {
+    animation: acceso-fade-suave 120ms ease both;
+  }
+
+  .acceso-btn-icono {
+    transition: none;
+  }
+
+  .acceso-btn-primario:hover:not(:disabled) .acceso-btn-icono,
+  .acceso-btn-primario:active {
+    transform: none;
+  }
+}

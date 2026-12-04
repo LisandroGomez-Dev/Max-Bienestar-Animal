@@ -1,0 +1,76 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import List
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+RUTA_RAIZ_REPO = Path(__file__).resolve().parents[3]
+
+
+class ConfiguracionAplicacion(BaseSettings):
+    """Configuracion tipada centralizada cargada desde variables de entorno."""
+
+    model_config = SettingsConfigDict(
+        env_file=str(RUTA_RAIZ_REPO / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    nombre_aplicacion: str = "Bienestar Animal Agente API"
+    version_api: str = "0.1.0"
+    entorno: str = "desarrollo"
+
+    database_url: str = (
+        f"sqlite+aiosqlite:///{(RUTA_RAIZ_REPO / 'backend' / 'datos_locales' / 'bienestar_animal_demo.db').as_posix()}"
+    )
+
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+    supabase_storage_bucket: str = "evidencias-visitas"
+
+    gemini_api_key: str = ""
+    gemini_model_flash: str = "gemini-3.5-flash-lite"
+
+    whatsapp_provider: str = "simulador"
+    meta_whatsapp_access_token: str = ""
+    meta_whatsapp_phone_number_id: str = ""
+    meta_whatsapp_verify_token: str = ""
+    meta_whatsapp_app_secret: str = ""
+
+    app_team_access_key: str = "demo-bienestar-2026"
+    saas_admin_master_key: str = "admin-saas-dev-cambiar"
+    cors_origins: str = "http://localhost:3000"
+
+    ruta_almacenamiento_local: str = str(
+        RUTA_RAIZ_REPO / "backend" / "datos_locales" / "evidencias"
+    )
+
+    @property
+    def origenes_cors_lista(self) -> List[str]:
+        """Devuelve la lista limpia de origenes CORS permitidos (con paridad localhost/127.0.0.1)."""
+        origenes: List[str] = []
+        for origen in (o.strip() for o in self.cors_origins.split(",") if o.strip()):
+            if origen not in origenes:
+                origenes.append(origen)
+            if origen.startswith("http://localhost:"):
+                equivalente = origen.replace("http://localhost:", "http://127.0.0.1:", 1)
+                if equivalente not in origenes:
+                    origenes.append(equivalente)
+            elif origen.startswith("http://127.0.0.1:"):
+                equivalente = origen.replace("http://127.0.0.1:", "http://localhost:", 1)
+                if equivalente not in origenes:
+                    origenes.append(equivalente)
+        return origenes
+
+    @property
+    def es_postgresql(self) -> bool:
+        """Indica si la cadena de conexion apunta a PostgreSQL/Supabase."""
+        return self.database_url.startswith("postgresql")
+
+
+@lru_cache
+def obtener_configuracion() -> ConfiguracionAplicacion:
+    """Retorna la instancia cacheada de configuracion de la aplicacion."""
+    return ConfiguracionAplicacion()

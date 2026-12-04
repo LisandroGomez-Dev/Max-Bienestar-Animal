@@ -1,0 +1,1 @@
+"""Estrategias intercambiables (Patron Strategy)."""

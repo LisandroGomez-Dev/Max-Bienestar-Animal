@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / Next.js / Playwright / TypeScript
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+test-results/
+playwright-report/
+blob-report/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Almacenamiento local demo y bases temporales
+backend/datos_locales/
+*.db
+*.sqlite
+*.sqlite3
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
