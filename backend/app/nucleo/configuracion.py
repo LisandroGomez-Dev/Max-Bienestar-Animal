@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import List
@@ -68,6 +69,39 @@ class ConfiguracionAplicacion(BaseSettings):
     def es_postgresql(self) -> bool:
         """Indica si la cadena de conexion apunta a PostgreSQL/Supabase."""
         return self.database_url.startswith("postgresql")
+
+    @property
+    def es_produccion(self) -> bool:
+        """Indica si la aplicacion corre en entorno productivo (ENTORNO o APP_ENV)."""
+        valor_env = os.getenv("APP_ENV", "").strip().lower()
+        valor_entorno = (self.entorno or "").strip().lower()
+        efectivo = valor_entorno if valor_entorno != "desarrollo" else (valor_env or valor_entorno)
+        return efectivo in {"produccion", "production", "prod"}
+
+    def validar_seguridad_produccion(self) -> None:
+        """Falla de forma segura si en produccion permanecen claves por defecto o debiles."""
+        if not self.es_produccion:
+            return
+        clave_equipo = (self.app_team_access_key or "").strip()
+        if (
+            not clave_equipo
+            or len(clave_equipo) < 8
+            or clave_equipo == "demo-bienestar-2026"
+            or clave_equipo.startswith("reemplazar_")
+        ):
+            raise ValueError(
+                "APP_TEAM_ACCESS_KEY invalida para produccion (debe tener >= 8 caracteres y no usar la clave demo)."
+            )
+        clave_saas = (self.saas_admin_master_key or "").strip()
+        if (
+            not clave_saas
+            or len(clave_saas) < 12
+            or clave_saas == "admin-saas-dev-cambiar"
+            or clave_saas.startswith("reemplazar_")
+        ):
+            raise ValueError(
+                "SAAS_ADMIN_MASTER_KEY invalida para produccion (debe tener >= 12 caracteres y no usar el valor por defecto)."
+            )
 
 
 @lru_cache

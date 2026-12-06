@@ -14,6 +14,7 @@ from app.nucleo.base_datos import (
 )
 from app.nucleo.cache_memoria import limpiar_cache_total
 from app.nucleo.configuracion import obtener_configuracion
+from app.nucleo.limitador_tasa import limitador_tasa
 from app.scripts.cargar_datos_demo import inicializar_catalogos_base
 
 
@@ -23,6 +24,7 @@ def aislar_configuracion_pruebas(
 ) -> None:
     """Aisla las pruebas automatizadas de credenciales externas en .env."""
     limpiar_cache_total()
+    limitador_tasa.limpiar()
     cfg = obtener_configuracion()
     monkeypatch.setattr(cfg, "supabase_service_role_key", "")
     monkeypatch.setattr(cfg, "gemini_api_key", "")

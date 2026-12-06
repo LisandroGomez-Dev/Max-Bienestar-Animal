@@ -22,6 +22,7 @@ from app.scripts.cargar_datos_demo import inicializar_catalogos_base
 async def ciclo_vida_aplicacion(app: FastAPI):
     """Inicializa esquema local si usa SQLite de desarrollo y asegura catalogos base."""
     config = obtener_configuracion()
+    config.validar_seguridad_produccion()
     motor, fabrica = obtener_motor_y_fabrica()
     if not config.es_postgresql:
         await inicializar_esquema_local(motor)
@@ -55,14 +56,23 @@ def crear_aplicacion() -> FastAPI:
         title=config.nombre_aplicacion,
         version=config.version_api,
         lifespan=ciclo_vida_aplicacion,
+        docs_url=None if config.es_produccion else "/docs",
+        redoc_url=None if config.es_produccion else "/redoc",
+        openapi_url=None if config.es_produccion else "/openapi.json",
     )
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.origenes_cors_lista,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Clave-Equipo",
+            "X-Clave-Maestra-SaaS",
+            "X-Correlation-ID",
+        ],
     )
     app.add_middleware(GZipMiddleware, minimum_size=500)
 
@@ -71,6 +81,19 @@ def crear_aplicacion() -> FastAPI:
         id_correlacion = request.headers.get("X-Correlation-ID") or str(uuid4())
         respuesta = await call_next(request)
         respuesta.headers["X-Correlation-ID"] = id_correlacion
+        respuesta.headers.setdefault("X-Content-Type-Options", "nosniff")
+        respuesta.headers.setdefault("X-Frame-Options", "DENY")
+        respuesta.headers.setdefault(
+            "Referrer-Policy", "strict-origin-when-cross-origin"
+        )
+        respuesta.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(self), geolocation=(self)"
+        )
+        ruta = request.url.path
+        if ruta.startswith("/api/v1/acceso") or ruta.startswith(
+            "/api/v1/configuracion/saas"
+        ):
+            respuesta.headers.setdefault("Cache-Control", "no-store")
         return respuesta
 
     def _construir_headers_respuesta_error(request: Request) -> dict[str, str]:

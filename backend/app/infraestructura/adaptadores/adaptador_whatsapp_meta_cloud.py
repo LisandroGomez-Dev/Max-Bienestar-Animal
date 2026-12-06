@@ -1,11 +1,21 @@
 import hashlib
 import hmac
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
 from app.dominio.puertos.puerto_mensajeria import PuertoMensajeriaWhatsApp
 from app.nucleo.configuracion import obtener_configuracion
+from app.nucleo.limitador_tasa import logger_seguridad
+
+DOMINIOS_MEDIA_META_PERMITIDOS = (
+    ".fbsbx.com",
+    ".fbcdn.net",
+    ".facebook.com",
+    ".whatsapp.net",
+)
+MAX_MEDIA_DESCARGA_BYTES = 10 * 1024 * 1024
 
 
 class AdaptadorWhatsAppMetaCloud(PuertoMensajeriaWhatsApp):
@@ -41,12 +51,31 @@ class AdaptadorWhatsAppMetaCloud(PuertoMensajeriaWhatsApp):
             resp.raise_for_status()
             return resp.json()
 
+    @staticmethod
+    def _es_url_media_meta_segura(url: str) -> bool:
+        """Valida que la URL de descarga multimedia pertenezca a dominios oficiales de Meta por HTTPS."""
+        try:
+            analizada = urlparse(url)
+        except ValueError:
+            return False
+        if analizada.scheme.lower() != "https":
+            return False
+        if analizada.username is not None or analizada.password is not None:
+            return False
+        host = (analizada.hostname or "").strip().lower()
+        if not host:
+            return False
+        return any(
+            host == sufijo.lstrip(".") or host.endswith(sufijo)
+            for sufijo in DOMINIOS_MEDIA_META_PERMITIDOS
+        )
+
     async def descargar_media(self, media_id: str) -> tuple[bytes, str] | None:
         """Descarga un archivo multimedia (ej. nota de voz ogg/opus) desde Meta Graph API."""
         if not self.access_token or not media_id:
             return None
         headers = {"Authorization": f"Bearer {self.access_token}"}
-        async with httpx.AsyncClient(timeout=20.0) as cliente:
+        async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as cliente:
             meta_resp = await cliente.get(
                 f"{self.URL_BASE_GRAPH}/{media_id}",
                 headers=headers,
@@ -54,11 +83,19 @@ class AdaptadorWhatsAppMetaCloud(PuertoMensajeriaWhatsApp):
             meta_resp.raise_for_status()
             info = meta_resp.json()
             url_descarga = info.get("url")
-            if not url_descarga:
+            if not url_descarga or not self._es_url_media_meta_segura(str(url_descarga)):
+                logger_seguridad.warning("ssrf_bloqueado media_id=%s", media_id)
                 return None
             mime_type = str(info.get("mime_type") or "audio/ogg")
-            bin_resp = await cliente.get(url_descarga, headers=headers)
+            bin_resp = await cliente.get(str(url_descarga), headers=headers)
             bin_resp.raise_for_status()
+            if len(bin_resp.content) > MAX_MEDIA_DESCARGA_BYTES:
+                logger_seguridad.warning(
+                    "media_meta_excede_tamano media_id=%s bytes=%s",
+                    media_id,
+                    len(bin_resp.content),
+                )
+                return None
             return bin_resp.content, mime_type
 
     def verificar_firma_webhook(self, payload_crudo: bytes, firma_recibida: str | None) -> bool:

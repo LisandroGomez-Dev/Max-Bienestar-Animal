@@ -1,4 +1,5 @@
 import json
+import secrets
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
@@ -14,11 +15,21 @@ from app.infraestructura.repositorios.unidad_de_trabajo import UnidadDeTrabajoSQ
 from app.nucleo.base_datos import obtener_sesion_bd
 from app.nucleo.cache_memoria import guardar_cache, invalidar_prefijo_cache, obtener_cache
 from app.nucleo.configuracion import obtener_configuracion
+from app.nucleo.limitador_tasa import logger_seguridad, obtener_ip_cliente
 from app.nucleo.seguridad import verificar_acceso_equipo, verificar_servicio_activo
 
 router = APIRouter()
 
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
+MAX_IMAGEN_BYTES = 10 * 1024 * 1024
+MAX_TEXTO_CHARS = 4000
+MAX_TELEFONO_CHARS = 64
+MIMES_IMAGEN_PERMITIDOS = {
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+}
 MIMES_AUDIO_PERMITIDOS = {
     "audio/webm",
     "audio/ogg",
@@ -54,6 +65,8 @@ async def enviar_mensaje_simulador(
     sesion: AsyncSession = Depends(obtener_sesion_bd),
 ) -> dict[str, Any]:
     """Recibe un mensaje del Simulador WhatsApp Demo y ejecuta el sistema multi-agente."""
+    identificador_telefono = identificador_telefono.strip()[:MAX_TELEFONO_CHARS] or "jefe-movil-demo"
+    contenido_texto = contenido_texto[:MAX_TEXTO_CHARS]
     media_bytes: bytes | None = None
     media_nombre: str | None = None
     media_mime: str | None = None
@@ -93,9 +106,20 @@ async def enviar_mensaje_simulador(
                 audio_mime = _normalizar_mime_audio(mime_archivo)
                 tipo_contenido = "audio"
             else:
+                if len(raw_archivo) > MAX_IMAGEN_BYTES:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="La imagen supera el maximo permitido de 10 MB.",
+                    )
+                if mime_archivo and mime_archivo not in MIMES_IMAGEN_PERMITIDOS:
+                    logger_seguridad.warning("archivo_rechazado mime=%s", mime_archivo)
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Formato de archivo no permitido. Solo imágenes JPG, PNG o WEBP, o audios.",
+                    )
                 media_bytes = raw_archivo
                 media_nombre = archivo.filename or "foto_visita.jpg"
-                media_mime = archivo.content_type or "image/jpeg"
+                media_mime = mime_archivo or "image/jpeg"
                 tipo_contenido = "imagen"
 
     orquestador = OrquestadorDeAgentesOperativos(
@@ -235,7 +259,7 @@ async def verificar_webhook_meta(
     if (
         hub_mode == "subscribe"
         and config.meta_whatsapp_verify_token
-        and hub_verify_token == config.meta_whatsapp_verify_token
+        and secrets.compare_digest(hub_verify_token, config.meta_whatsapp_verify_token)
     ):
         return PlainTextResponse(content=hub_challenge, status_code=200)
     raise HTTPException(status_code=403, detail="Token de verificacion Meta invalido.")
@@ -253,6 +277,7 @@ async def recibir_webhook_meta(
     adaptador_meta = AdaptadorWhatsAppMetaCloud()
 
     if not adaptador_meta.verificar_firma_webhook(payload_crudo, x_hub_signature_256):
+        logger_seguridad.warning("webhook_firma_invalida ip=%s", obtener_ip_cliente(request))
         raise HTTPException(status_code=401, detail="Firma X-Hub-Signature-256 invalida.")
 
     try:
@@ -270,13 +295,13 @@ async def recibir_webhook_meta(
         for cambio in entrada.get("changes", []):
             mensajes = cambio.get("value", {}).get("messages", [])
             for msg in mensajes:
-                telefono = str(msg.get("from") or "")
+                telefono = str(msg.get("from") or "").strip()[:MAX_TELEFONO_CHARS]
                 tipo = str(msg.get("type") or "text")
                 texto = ""
                 lat, lng = None, None
                 audio_bytes_meta, audio_mime_meta, audio_nombre_meta = None, None, None
                 if tipo == "text":
-                    texto = str(msg.get("text", {}).get("body") or "")
+                    texto = str(msg.get("text", {}).get("body") or "")[:MAX_TEXTO_CHARS]
                 elif tipo == "location":
                     loc = msg.get("location", {})
                     lat = loc.get("latitude")

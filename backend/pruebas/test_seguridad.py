@@ -1,0 +1,148 @@
+from pathlib import Path
+
+import pytest
+from httpx import AsyncClient
+
+from app.infraestructura.adaptadores.adaptador_almacenamiento import (
+    AdaptadorAlmacenamientoLocalDemo,
+)
+from app.infraestructura.adaptadores.adaptador_whatsapp_meta_cloud import (
+    AdaptadorWhatsAppMetaCloud,
+)
+from app.nucleo.configuracion import ConfiguracionAplicacion, obtener_configuracion
+
+
+@pytest.mark.asyncio
+async def test_cabeceras_seguridad_y_cache_no_store_en_acceso(cliente_api: AsyncClient) -> None:
+    cfg = obtener_configuracion()
+    resp = await cliente_api.post(
+        "/api/v1/acceso/verificar",
+        json={"clave_acceso": cfg.app_team_access_key},
+    )
+    assert resp.status_code == 200
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+    assert resp.headers.get("x-frame-options") == "DENY"
+    assert resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    assert resp.headers.get("cache-control") == "no-store"
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_acceso_equipo_retorna_429(cliente_api: AsyncClient) -> None:
+    for _ in range(10):
+        r = await cliente_api.post(
+            "/api/v1/acceso/verificar",
+            json={"clave_acceso": "clave-incorrecta"},
+        )
+        assert r.status_code == 401
+
+    bloqueado = await cliente_api.post(
+        "/api/v1/acceso/verificar",
+        json={"clave_acceso": "clave-incorrecta"},
+    )
+    assert bloqueado.status_code == 429
+    assert int(bloqueado.headers.get("retry-after", "0")) >= 1
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_saas_admin_retorna_429(cliente_api: AsyncClient) -> None:
+    for _ in range(5):
+        r = await cliente_api.get(
+            "/api/v1/configuracion/saas/estado",
+            headers={"X-Clave-Maestra-SaaS": "clave-mala"},
+        )
+        assert r.status_code == 401
+
+    bloqueado = await cliente_api.get(
+        "/api/v1/configuracion/saas/estado",
+        headers={"X-Clave-Maestra-SaaS": "clave-mala"},
+    )
+    assert bloqueado.status_code == 429
+
+
+def test_proteccion_ssrf_url_media_meta() -> None:
+    assert AdaptadorWhatsAppMetaCloud._es_url_media_meta_segura(
+        "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=123"
+    )
+    assert not AdaptadorWhatsAppMetaCloud._es_url_media_meta_segura(
+        "http://169.254.169.254/latest/meta-data"
+    )
+    assert not AdaptadorWhatsAppMetaCloud._es_url_media_meta_segura(
+        "https://evil.com/media.ogg"
+    )
+    assert not AdaptadorWhatsAppMetaCloud._es_url_media_meta_segura(
+        "https://user@lookaside.fbsbx.com/media"
+    )
+
+
+@pytest.mark.asyncio
+async def test_rechaza_archivos_peligrosos_en_simulador_e_importacion(
+    cliente_api: AsyncClient,
+) -> None:
+    cfg = obtener_configuracion()
+    headers = {"X-Clave-Equipo": cfg.app_team_access_key}
+
+    r_sim = await cliente_api.post(
+        "/api/v1/whatsapp/simulador/mensaje",
+        headers=headers,
+        data={"identificador_telefono": "5493794000001", "contenido_texto": "adjunto"},
+        files={"archivo": ("payload.html", b"<script>alert(1)</script>", "text/html")},
+    )
+    assert r_sim.status_code == 400
+
+    r_sac = await cliente_api.post(
+        "/api/v1/reclamos/importar-sac",
+        headers=headers,
+        files={"archivo": ("malware.exe", b"MZ...", "application/octet-stream")},
+    )
+    assert r_sac.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_sanitizacion_extension_y_path_traversal_evidencias(
+    cliente_api: AsyncClient, tmp_path: Path
+) -> None:
+    almacen = AdaptadorAlmacenamientoLocalDemo(directorio_base=str(tmp_path / "evidencias"))
+    res = await almacen.guardar_evidencia(
+        reclamo_id=1,
+        visita_id=1,
+        contenido_bytes=b"contenido",
+        nombre_original="evil.html",
+        mime_type="application/octet-stream",
+    )
+    assert res.ruta_almacenamiento.endswith(".bin")
+    assert not res.ruta_almacenamiento.endswith(".html")
+
+    cfg = obtener_configuracion()
+    headers = {"X-Clave-Equipo": cfg.app_team_access_key}
+    for ruta_mala in ("../secreto.txt", "..\\etc\\passwd", "/etc/passwd"):
+        r = await cliente_api.get(
+            "/api/v1/reclamos/evidencias/archivo",
+            params={"ruta": ruta_mala},
+            headers=headers,
+        )
+        assert r.status_code == 403
+
+
+def test_guardia_claves_produccion_falla_con_defaults() -> None:
+    cfg_demo = ConfiguracionAplicacion(
+        entorno="produccion",
+        app_team_access_key="demo-bienestar-2026",
+        saas_admin_master_key="clave-maestra-larga-1234",
+    )
+    with pytest.raises(ValueError):
+        cfg_demo.validar_seguridad_produccion()
+
+    cfg_saas_default = ConfiguracionAplicacion(
+        entorno="produccion",
+        app_team_access_key="clave-equipo-valida-123",
+        saas_admin_master_key="admin-saas-dev-cambiar",
+    )
+    with pytest.raises(ValueError):
+        cfg_saas_default.validar_seguridad_produccion()
+
+    cfg_ok = ConfiguracionAplicacion(
+        entorno="produccion",
+        app_team_access_key="bienestar1429",
+        saas_admin_master_key="clave-maestra-super-segura-2026",
+    )
+    cfg_ok.validar_seguridad_produccion()

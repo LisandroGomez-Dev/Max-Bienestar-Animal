@@ -32,6 +32,9 @@ from app.nucleo.seguridad import verificar_acceso_equipo, verificar_servicio_act
 
 router = APIRouter()
 
+MAX_IMPORT_SAC_BYTES = 10 * 1024 * 1024
+EXTENSIONES_IMPORT_SAC = {".xlsx", ".csv"}
+
 
 def _serializar_reclamo(reclamo: Reclamo) -> RespuestaReclamoItem:
     ultima_visita = None
@@ -133,6 +136,9 @@ async def descargar_evidencia_local(
     _: str = Depends(verificar_acceso_equipo),
 ) -> Response:
     """Sirve evidencias desde almacenamiento local o Supabase Storage validando path traversal."""
+    if ruta.startswith("/") or ".." in ruta or "\\" in ruta:
+        raise HTTPException(status_code=403, detail="Ruta de evidencia no permitida.")
+
     config = obtener_configuracion()
     base_dir = Path(config.ruta_almacenamiento_local).resolve()
     objetivo = (base_dir / ruta).resolve()
@@ -140,16 +146,25 @@ async def descargar_evidencia_local(
     if base_dir not in objetivo.parents:
         raise HTTPException(status_code=403, detail="Ruta de evidencia no permitida.")
 
+    headers_descarga = {
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, max-age=300",
+    }
+
     adaptador = crear_adaptador_almacenamiento()
     if isinstance(adaptador, AdaptadorAlmacenamientoSupabase):
         resultado = await adaptador.descargar_evidencia_bytes(ruta)
         if resultado is not None:
             contenido, media_type = resultado
-            return Response(content=contenido, media_type=media_type)
+            return Response(
+                content=contenido,
+                media_type=media_type,
+                headers=headers_descarga,
+            )
 
     if not objetivo.is_file():
         raise HTTPException(status_code=404, detail="Archivo de evidencia no encontrado.")
-    return FileResponse(path=str(objetivo))
+    return FileResponse(path=str(objetivo), headers=headers_descarga)
 
 
 @router.get("/{reclamo_id}", response_model=RespuestaReclamoItem)
@@ -187,11 +202,23 @@ async def importar_excel_sac(
     sesion: AsyncSession = Depends(obtener_sesion_bd),
 ) -> RespuestaImportacionSAC:
     """Importa archivos .xlsx o .csv exportados desde el sistema SAC."""
+    nombre = archivo.filename or "export_sac.xlsx"
+    extension = Path(nombre).suffix.lower()
+    if extension not in EXTENSIONES_IMPORT_SAC:
+        raise HTTPException(
+            status_code=400,
+            detail="Formato no permitido. Solo se aceptan planillas .xlsx o .csv.",
+        )
     contenido = await archivo.read()
+    if len(contenido) > MAX_IMPORT_SAC_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail="El archivo supera el tamaño maximo permitido de 10 MB.",
+        )
     servicio = ServicioComandosReclamos(UnidadDeTrabajoSQLAlchemy(sesion))
     lote = await servicio.importar_archivo_sac(
         contenido_bytes=contenido,
-        nombre_archivo=archivo.filename or "export_sac.xlsx",
+        nombre_archivo=nombre,
     )
     return RespuestaImportacionSAC(
         lote_id=lote.id,

@@ -16,6 +16,9 @@ import {
 import { clienteAPI, guardarClaveEquipo } from "@/lib/cliente_api";
 
 const CLAVE_DEMO = "demo-bienestar-2026";
+const MOSTRAR_BANDA_DEMO =
+  process.env.NEXT_PUBLIC_MODO_DEMO === "true" ||
+  process.env.NODE_ENV !== "production";
 
 const MODULOS_OPERATIVOS = [
   {
@@ -358,27 +361,29 @@ export default function PaginaAccesoEquipo() {
             </div>
           </div>
 
-          {/* Banda discreta de entorno de demostración */}
-          <div className="acceso-aparecer-3 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-600">
-                Entorno de demostración
-              </p>
-              <p className="mt-0.5 text-xs text-slate-700">
-                Clave:{" "}
-                <code className="font-mono font-semibold text-[#0F172A]">
-                  {CLAVE_DEMO}
-                </code>
-              </p>
+          {/* Banda discreta de entorno de demostración (oculta en producción real) */}
+          {MOSTRAR_BANDA_DEMO && (
+            <div className="acceso-aparecer-3 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-600">
+                  Entorno de demostración
+                </p>
+                <p className="mt-0.5 text-xs text-slate-700">
+                  Clave:{" "}
+                  <code className="font-mono font-semibold text-[#0F172A]">
+                    {CLAVE_DEMO}
+                  </code>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={cargarClaveDemo}
+                className="min-h-[36px] shrink-0 rounded-lg border border-slate-300 bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F2342] transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-slate-400 hover:bg-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163A70]"
+              >
+                Usar clave demo
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={cargarClaveDemo}
-              className="min-h-[36px] shrink-0 rounded-lg border border-slate-300 bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F2342] transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-slate-400 hover:bg-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163A70]"
-            >
-              Usar clave demo
-            </button>
-          </div>
+          )}
         </div>
 
         <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-[11px] text-slate-600 lg:mt-0">

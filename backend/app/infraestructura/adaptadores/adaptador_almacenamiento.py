@@ -11,6 +11,25 @@ from app.dominio.puertos.puerto_almacenamiento import (
 )
 from app.nucleo.configuracion import obtener_configuracion
 
+EXTENSIONES_POR_MIME = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "audio/ogg": ".ogg",
+    "audio/mpeg": ".mp3",
+    "audio/mp3": ".mp3",
+    "audio/webm": ".webm",
+    "audio/wav": ".wav",
+    "application/pdf": ".pdf",
+}
+
+
+def _extension_segura_desde_mime(mime_type: str) -> str:
+    """Devuelve una extension segura a partir de una lista blanca de MIME types."""
+    base = (mime_type or "").split(";", 1)[0].strip().lower()
+    return EXTENSIONES_POR_MIME.get(base, ".bin")
+
 
 def optimizar_imagen_bytes(contenido_bytes: bytes, mime_type: str) -> tuple[bytes, str]:
     """Redimensiona y comprime imagenes a maximo 1280px JPEG para ahorrar storage y tokens."""
@@ -46,7 +65,7 @@ class AdaptadorAlmacenamientoLocalDemo(PuertoAlmacenamientoEvidencias):
         mime_type: str,
     ) -> ResultadoAlmacenamiento:
         bytes_finales, mime_final = optimizar_imagen_bytes(contenido_bytes, mime_type)
-        extension = ".jpg" if mime_final == "image/jpeg" else Path(nombre_original).suffix or ".bin"
+        extension = _extension_segura_desde_mime(mime_final)
         nombre_seguro = f"{uuid4().hex}{extension}"
         ruta_relativa = f"reclamo_{reclamo_id}/visita_{visita_id}/{nombre_seguro}"
         destino = self.directorio_base / ruta_relativa
@@ -85,7 +104,7 @@ class AdaptadorAlmacenamientoSupabase(PuertoAlmacenamientoEvidencias):
         mime_type: str,
     ) -> ResultadoAlmacenamiento:
         bytes_finales, mime_final = optimizar_imagen_bytes(contenido_bytes, mime_type)
-        extension = ".jpg" if mime_final == "image/jpeg" else Path(nombre_original).suffix or ".bin"
+        extension = _extension_segura_desde_mime(mime_final)
         ruta_relativa = f"reclamo_{reclamo_id}/visita_{visita_id}/{uuid4().hex}{extension}"
 
         url_subida = f"{self.supabase_url}/storage/v1/object/{self.bucket}/{ruta_relativa}"
