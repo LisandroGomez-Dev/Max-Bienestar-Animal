@@ -16,6 +16,20 @@ DOMINIOS_MEDIA_META_PERMITIDOS = (
     ".whatsapp.net",
 )
 MAX_MEDIA_DESCARGA_BYTES = 10 * 1024 * 1024
+CODIGOS_AREA_AR_2_DIGITOS = {"11"}
+
+
+def _variante_argentina_whatsapp(telefono: str) -> str | None:
+    """Convierte 549<area><num> al formato 54<area>15<num> exigido a veces por Meta en Argentina."""
+    digitos = "".join(c for c in (telefono or "") if c.isdigit())
+    if not (digitos.startswith("549") and len(digitos) == 13):
+        return None
+    sin_prefijo = digitos[3:]  # 10 digitos: area + numero local
+    if sin_prefijo[:2] in CODIGOS_AREA_AR_2_DIGITOS:
+        area, local = sin_prefijo[:2], sin_prefijo[2:]
+    else:
+        area, local = sin_prefijo[:3], sin_prefijo[3:]
+    return f"54{area}15{local}"
 
 
 class AdaptadorWhatsAppMetaCloud(PuertoMensajeriaWhatsApp):
@@ -48,6 +62,17 @@ class AdaptadorWhatsAppMetaCloud(PuertoMensajeriaWhatsApp):
         }
         async with httpx.AsyncClient(timeout=15.0) as cliente:
             resp = await cliente.post(url, json=payload, headers=headers)
+            if resp.status_code == 400 and "131030" in resp.text:
+                variante_ar = _variante_argentina_whatsapp(identificador_telefono)
+                if variante_ar and variante_ar != identificador_telefono:
+                    payload_ar = {**payload, "to": variante_ar}
+                    resp = await cliente.post(url, json=payload_ar, headers=headers)
+            if resp.status_code >= 400:
+                logger_seguridad.warning(
+                    "meta_envio_fallido status=%s detalle=%s",
+                    resp.status_code,
+                    resp.text[:300],
+                )
             resp.raise_for_status()
             return resp.json()
 

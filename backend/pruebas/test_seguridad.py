@@ -8,6 +8,7 @@ from app.infraestructura.adaptadores.adaptador_almacenamiento import (
 )
 from app.infraestructura.adaptadores.adaptador_whatsapp_meta_cloud import (
     AdaptadorWhatsAppMetaCloud,
+    _variante_argentina_whatsapp,
 )
 from app.nucleo.configuracion import ConfiguracionAplicacion, obtener_configuracion
 
@@ -146,3 +147,9 @@ def test_guardia_claves_produccion_falla_con_defaults() -> None:
         saas_admin_master_key="clave-maestra-super-segura-2026",
     )
     cfg_ok.validar_seguridad_produccion()
+
+
+def test_normalizacion_variante_argentina_meta() -> None:
+    assert _variante_argentina_whatsapp("5493795074605") == "54379155074605"
+    assert _variante_argentina_whatsapp("5491155551234") == "54111555551234"
+    assert _variante_argentina_whatsapp("16315551181") is None
