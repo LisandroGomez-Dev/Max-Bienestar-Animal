@@ -185,15 +185,25 @@ def construir_payloads_whatsapp(
         barrios = datos_interactivos.get("barrios") or []
         if not barrios:
             return [_payload_texto(identificador_telefono, texto)]
-        filas = [
-            (
-                f"Barrio {b.get('barrio_nombre', '')}",
-                str(b.get("barrio_nombre") or "Barrio"),
-                f"{b.get('total_casos', 0)} casos · {b.get('urgentes', 0)} urg. · {b.get('distancia_km', '?')} km",
+        filas = []
+        for b in barrios[:10]:
+            if not b.get("barrio_nombre"):
+                continue
+            dist = (
+                b.get("distancia_desde_base_km")
+                if b.get("distancia_desde_base_km") is not None
+                else b.get("distancia_km")
             )
-            for b in barrios[:10]
-            if b.get("barrio_nombre")
-        ]
+            desc = f"{b.get('total_casos', 0)} casos · {b.get('urgentes', 0)} urg." + (
+                f" · {dist} km" if dist is not None else ""
+            )
+            filas.append(
+                (
+                    f"Barrio {b.get('barrio_nombre', '')}",
+                    str(b.get("barrio_nombre") or "Barrio"),
+                    desc,
+                )
+            )
         if not filas:
             return [_payload_texto(identificador_telefono, texto)]
         return [
