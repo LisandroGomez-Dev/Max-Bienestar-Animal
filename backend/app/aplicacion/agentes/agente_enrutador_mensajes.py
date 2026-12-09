@@ -350,12 +350,21 @@ class AgenteEnrutadorDeMensajes:
             for f in (
                 "llegaron hoy",
                 "entraron hoy",
+                "ingresaron hoy",
+                "cargaron hoy",
+                "subieron hoy",
                 "casos de hoy",
+                "casos hoy",
                 "casos llegaron",
                 "casos entraron",
+                "casos ingresaron",
                 "cuantos casos",
                 "que casos entraron",
                 "que casos llegaron",
+                "que casos ingresaron",
+                "que llego hoy",
+                "que entro hoy",
+                "que ingreso hoy",
             )
         ):
             return ResultadoEnrutamiento(

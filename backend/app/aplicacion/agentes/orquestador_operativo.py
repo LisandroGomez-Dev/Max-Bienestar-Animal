@@ -127,6 +127,7 @@ TIPOS_TARJETA_UI = {
     "tarjeta_selector_barrios",
     "tarjeta_selector_categorias",
     "tarjeta_selector_urgencias_modo",
+    "tarjeta_casos_hoy",
 }
 
 
@@ -749,6 +750,23 @@ class OrquestadorDeAgentesOperativos:
                         **contexto_actual,
                         "casos_hoy_ids": list(datos_int.get("casos_hoy_ids") or []),
                     }
+                elif tipo_int == "tarjeta_casos_hoy":
+                    nuevo_ctx_hoy = {
+                        **contexto_actual,
+                        "tarjetas_por_traza": tarjetas,
+                        "casos_hoy_ids": list(datos_int.get("casos_hoy_ids") or []),
+                    }
+                    if isinstance(propuesta_ruta_card, dict):
+                        nuevo_ctx_hoy["propuesta_ruta_recomendada"] = propuesta_ruta_card
+                        nuevo_ctx_hoy["foco_consulta"] = {
+                            "categoria_id": propuesta_ruta_card.get("categoria_id"),
+                            "categoria_nombre": propuesta_ruta_card.get("categoria_nombre"),
+                            "barrio_id": propuesta_ruta_card.get("barrio_id"),
+                            "barrio_nombre": propuesta_ruta_card.get("barrio_nombre"),
+                            "solo_urgentes": bool(propuesta_ruta_card.get("solo_urgentes")),
+                        }
+                        limpiar_propuesta_ruta = False
+                    sesion_final.contexto_resumido_json = nuevo_ctx_hoy
                 elif tipo_int in TIPOS_TARJETA_UI:
                     nuevo_ctx = {
                         **contexto_actual,
@@ -1346,6 +1364,25 @@ class OrquestadorDeAgentesOperativos:
             )
 
         panorama = await self.agente_rutas.servicio_rutas.obtener_panorama_operativo_max()
+
+        frases_hoy = (
+            "llegaron hoy",
+            "entraron hoy",
+            "ingresaron hoy",
+            "casos de hoy",
+            "casos hoy",
+            "que llego hoy",
+            "que entro hoy",
+            "que ingreso hoy",
+            "subieron hoy",
+            "cargaron hoy",
+            "casos llegaron",
+            "casos entraron",
+            "casos ingresaron",
+        )
+        if not es_parte_jornada and any(f in norm_msg for f in frases_hoy):
+            return self._construir_respuesta_casos_hoy(panorama=panorama, inicio=inicio)
+
         parte_jornada = (
             await self.agente_rutas.servicio_rutas.obtener_parte_jornada_hoy()
             if es_parte_jornada
@@ -1621,6 +1658,128 @@ class OrquestadorDeAgentesOperativos:
                 "etiqueta_filtro": f"Barrio: {top_b['barrio_nombre']}",
             }
         return None
+
+    def _construir_respuesta_casos_hoy(
+        self,
+        panorama: dict[str, Any],
+        inicio: float,
+    ) -> RespuestaEspecialista:
+        """Agrupa los casos ingresados hoy por barrio, muestra urgencias y recomienda ruta."""
+        casos_hoy = panorama.get("casos_hoy") or []
+        total_hoy = int(panorama.get("total_hoy") or 0)
+        total_pend = int(panorama.get("total_pendientes") or 0)
+        total_urg = int(panorama.get("total_urgentes") or 0)
+
+        if total_hoy == 0:
+            if total_pend == 0:
+                return RespuestaEspecialista(
+                    nombre_agente=self.NOMBRE_ORQUESTADOR,
+                    mensaje_texto=(
+                        "Jefe, todavía no ingresaron casos hoy y no hay pendientes cargados. "
+                        "Apenas Recepción cargue los primeros reclamos, me avisa y le armo la ruta."
+                    ),
+                    herramientas_usadas=["consultar_casos_hoy"],
+                    modelo_ia="deterministico_rapido",
+                    latencia_ms=max(1, int((time.perf_counter() - inicio) * 1000)),
+                )
+            return RespuestaEspecialista(
+                nombre_agente=self.NOMBRE_ORQUESTADOR,
+                mensaje_texto=(
+                    f"Jefe, todavía no ingresaron casos nuevos hoy, pero hay *{total_pend} pendientes* "
+                    f"de días anteriores ({total_urg} urgentes). ¿Le armo la ruta con esos pendientes?"
+                ),
+                herramientas_usadas=["consultar_casos_hoy"],
+                modelo_ia="deterministico_rapido",
+                latencia_ms=max(1, int((time.perf_counter() - inicio) * 1000)),
+                datos_interactivos={
+                    "tipo": "tarjeta_casos_hoy",
+                    "total_hoy": 0,
+                    "total_pendientes": total_pend,
+                    "casos_hoy_ids": [],
+                },
+            )
+
+        agrupado: dict[str, dict[str, Any]] = {}
+        urg_hoy = 0
+        for c in casos_hoy:
+            if c.get("urgente"):
+                urg_hoy += 1
+            b_nom = str(c.get("barrio_nombre") or "Sin barrio")
+            g = agrupado.get(b_nom)
+            if g is None:
+                g = {
+                    "barrio_id": c.get("barrio_id"),
+                    "barrio_nombre": b_nom,
+                    "total": 0,
+                    "urgentes": 0,
+                    "sacs": [],
+                }
+                agrupado[b_nom] = g
+            g["total"] += 1
+            if c.get("urgente"):
+                g["urgentes"] += 1
+            sac = str(c.get("numero_contacto_sac") or "").strip()
+            if sac:
+                g["sacs"].append(sac)
+
+        grupos = sorted(
+            agrupado.values(),
+            key=lambda x: (-x["urgentes"], -x["total"], x["barrio_nombre"]),
+        )
+        top_hoy = next((g for g in grupos if g.get("barrio_id") is not None), grupos[0])
+
+        lineas = [
+            f"Jefe, hoy ingresaron *{total_hoy} caso(s)* ({urg_hoy} urgente(s)):"
+        ]
+        for g in grupos[:4]:
+            sacs_txt = ", ".join(g["sacs"][:4])
+            if len(g["sacs"]) > 4:
+                sacs_txt += f" (+{len(g['sacs']) - 4})"
+            urg_txt = f" · {g['urgentes']} urg." if g["urgentes"] > 0 else ""
+            lineas.append(f"• *{g['barrio_nombre']}*: {g['total']} caso(s){urg_txt} ({sacs_txt})")
+
+        if len(grupos) > 4:
+            lineas.append(f"• _Y {len(grupos) - 4} barrio(s) más._")
+
+        b_rec = top_hoy["barrio_nombre"]
+        if total_hoy <= 8 and len(grupos) > 1:
+            lineas.append(
+                f"\nLe recomiendo arrancar por *{b_rec}* o armar la *Ruta de hoy* con los {total_hoy} casos juntos."
+            )
+        else:
+            lineas.append(
+                f"\nLe recomiendo arrancar por *{b_rec}* ({top_hoy['total']} caso(s), {top_hoy['urgentes']} urg.)."
+            )
+
+        propuesta_hoy = (
+            {
+                "tipo_consulta": "casos_hoy_barrio",
+                "barrio_id": top_hoy["barrio_id"],
+                "barrio_nombre": b_rec,
+                "categoria_id": None,
+                "solo_urgentes": False,
+                "etiqueta_filtro": f"Barrio: {b_rec}",
+            }
+            if top_hoy.get("barrio_id") is not None
+            else None
+        )
+
+        return RespuestaEspecialista(
+            nombre_agente=self.NOMBRE_ORQUESTADOR,
+            mensaje_texto="\n".join(lineas),
+            herramientas_usadas=["consultar_casos_hoy", "panorama_operativo_bd"],
+            modelo_ia="deterministico_rapido",
+            latencia_ms=max(1, int((time.perf_counter() - inicio) * 1000)),
+            datos_interactivos={
+                "tipo": "tarjeta_casos_hoy",
+                "total_hoy": total_hoy,
+                "urgentes_hoy": urg_hoy,
+                "total_pendientes": total_pend,
+                "casos_hoy_ids": [int(c["id"]) for c in casos_hoy],
+                "barrio_recomendado": b_rec if top_hoy.get("barrio_id") is not None else None,
+                "propuesta_ruta_recomendada": propuesta_hoy,
+            },
+        )
 
     @staticmethod
     def _respaldo_conversacion_corto(

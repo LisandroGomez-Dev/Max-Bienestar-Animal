@@ -397,3 +397,60 @@ async def test_webhook_meta_procesa_respuestas_interactivas_boton_y_lista(
     assert resp.status_code == 200
     assert resp.json()["mensajes_procesados"] == 2
     assert recibidos == [("texto", "Por barrio"), ("texto", "Barrio CENTRO")]
+
+
+@pytest.mark.asyncio
+async def test_casos_ingresados_hoy_manuales_agrupados_y_botones_whatsapp(
+    cliente_api: AsyncClient,
+) -> None:
+    cfg = obtener_configuracion()
+    headers = {"X-Clave-Equipo": cfg.app_team_access_key}
+
+    casos = [
+        ("880.001", "CENTRO", "Junin", "100", True),
+        ("880.002", "CENTRO", "Salta", "200", False),
+        ("880.003", "GALVAN", "Pago Largo", "300", False),
+    ]
+    for sac, barrio, calle, altura, urg in casos:
+        r_alta = await cliente_api.post(
+            "/api/v1/reclamos",
+            headers=headers,
+            json={
+                "numero_contacto_sac": sac,
+                "categoria_nombre": "Maltrato animal",
+                "descripcion_ciudadano": f"Caso manual {sac}",
+                "barrio_nombre": barrio,
+                "calle": calle,
+                "altura": altura,
+                "requiere_respuesta_inmediata": urg,
+            },
+        )
+        assert r_alta.status_code == 201
+
+    resp = await cliente_api.post(
+        "/api/v1/whatsapp/simulador/mensaje",
+        headers=headers,
+        data={"identificador_telefono": "jefe-hoy-test", "contenido_texto": "Que casos ingresaron hoy?"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    txt = data["respuesta_texto"]
+    assert "3 caso(s)" in txt
+    assert "CENTRO" in txt
+    assert "GALVAN" in txt
+    assert "880.001" in txt and "880.002" in txt and "880.003" in txt
+
+    payloads = construir_payloads_whatsapp(
+        "5493795074605",
+        txt,
+        data.get("datos_interactivos"),
+    )
+    assert len(payloads) == 1
+    assert payloads[0]["type"] == "interactive"
+    btns = payloads[0]["interactive"]["action"]["buttons"]
+    assert len(btns) == 3
+    assert [b["reply"]["title"] for b in btns] == [
+        "✅ Armar recomendada",
+        "📍 Ver por barrio",
+        "🗺️ Ruta de hoy",
+    ]

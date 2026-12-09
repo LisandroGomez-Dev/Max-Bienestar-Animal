@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from app.aplicacion.servicios.servicio_configuracion import ServicioConfiguracion
 from app.dominio.maquina_estados import CodigoEstadoReclamo, MaquinaDeEstadosReclamo
@@ -342,7 +342,10 @@ class ServicioRutas:
             .join(EstadoReclamo, Reclamo.estado_reclamo_id == EstadoReclamo.id)
             .where(
                 Reclamo.esta_activo.is_(True),
-                Reclamo.fecha_hora_contacto >= inicio_utc,
+                or_(
+                    Reclamo.fecha_hora_contacto >= inicio_utc,
+                    Reclamo.creado_en >= inicio_utc,
+                ),
                 EstadoReclamo.codigo.in_(
                     [
                         CodigoEstadoReclamo.PENDIENTE,
@@ -366,6 +369,7 @@ class ServicioRutas:
                 "id": r.id,
                 "numero_contacto_sac": r.numero_contacto_sac,
                 "categoria_nombre": r.categoria_problema.nombre,
+                "barrio_id": r.barrio_id,
                 "barrio_nombre": r.barrio.nombre if r.barrio else "Sin barrio",
                 "estado_codigo": r.estado_reclamo.codigo,
                 "urgente": r.requiere_respuesta_inmediata,

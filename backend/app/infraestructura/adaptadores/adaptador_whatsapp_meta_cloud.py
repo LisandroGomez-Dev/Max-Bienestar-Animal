@@ -349,6 +349,41 @@ def construir_payloads_whatsapp(
             )
         ]
 
+    if tipo == "tarjeta_casos_hoy":
+        total_hoy = int(datos_interactivos.get("total_hoy") or 0)
+        total_pend = int(datos_interactivos.get("total_pendientes") or 0)
+        b_rec = str(datos_interactivos.get("barrio_recomendado") or "").strip()
+        if total_hoy == 0:
+            if total_pend <= 0:
+                return [_payload_texto(identificador_telefono, texto)]
+            botones_hoy = [
+                ("Ruta general", "🗺️ Ver pendientes"),
+                ("Por barrio", "📍 Ver por barrio"),
+            ]
+            header_hoy = "📥 Ingresos de hoy"
+        elif b_rec:
+            botones_hoy = [
+                ("Si", "✅ Armar recomendada"),
+                ("Por barrio", "📍 Ver por barrio"),
+                ("Ruta general", "🗺️ Ruta de hoy"),
+            ]
+            header_hoy = f"📥 Ingresos de hoy ({total_hoy})"
+        else:
+            botones_hoy = [
+                ("Ruta general", "🗺️ Ruta de hoy"),
+                ("Por barrio", "📍 Ver por barrio"),
+            ]
+            header_hoy = f"📥 Ingresos de hoy ({total_hoy})"
+        return [
+            _payload_botones(
+                identificador_telefono=identificador_telefono,
+                header_texto=header_hoy,
+                body_texto=texto,
+                footer_texto="Max · Recomendación del día",
+                botones=botones_hoy,
+            )
+        ]
+
     if tipo in {
         "propuesta_ruta_recomendada",
         "propuesta_cierre_ausencia",
