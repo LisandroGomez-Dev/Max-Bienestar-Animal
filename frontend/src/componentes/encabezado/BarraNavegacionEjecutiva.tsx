@@ -10,7 +10,6 @@ import {
   LogOut,
   MapPin,
   Menu,
-  MessageSquare,
   X,
 } from "lucide-react";
 import { limpiarClaveEquipo } from "@/lib/cliente_api";
@@ -20,7 +19,6 @@ const ENLACES_NAV = [
   { href: "/", etiqueta: "Dashboard", icono: BarChart3 },
   { href: "/casos", etiqueta: "Casos", icono: ClipboardList },
   { href: "/recepcion", etiqueta: "Recepción", icono: Inbox },
-  { href: "/simulador", etiqueta: "Simulador WhatsApp", icono: MessageSquare },
 ];
 
 export function BarraNavegacionEjecutiva({

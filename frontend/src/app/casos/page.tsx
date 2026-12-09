@@ -340,25 +340,25 @@ export default function PaginaCasos() {
                             </span>{" "}
                             · {r.calle} {r.altura}
                           </td>
-                          <td className="px-4 py-3 font-mono text-slate-700">
+                          <td className="whitespace-nowrap px-4 py-3 font-mono text-slate-700">
                             {r.telefono_extraido || "—"}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="whitespace-nowrap px-4 py-3">
                             {r.requiere_respuesta_inmediata ? (
-                              <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#BE123C] ring-1 ring-rose-200">
+                              <span className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#BE123C] ring-1 ring-rose-200">
                                 Rta. Inmediata
                               </span>
                             ) : (
                               <span className="font-medium text-slate-600">Normal</span>
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <BadgeEstado
                               codigo={r.estado_codigo}
                               nombre={r.estado_nombre}
                             />
                           </td>
-                          <td className="px-4 py-3 text-xs font-medium text-slate-700">
+                          <td className="whitespace-nowrap px-4 py-3 text-xs font-medium text-slate-700">
                             {r.enviado_a_sac_en ? (
                               <span className="font-semibold text-[#047857]">Enviado</span>
                             ) : (

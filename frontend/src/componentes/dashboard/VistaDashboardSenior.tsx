@@ -64,26 +64,32 @@ function DeltaEtiqueta({
 
   if (neutro) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-xs font-medium text-slate-600">
-        0{sufijo} vs período anterior
+      <span className="inline-flex flex-wrap items-baseline gap-x-1.5 text-xs font-medium text-slate-600">
+        <span className="whitespace-nowrap">0{sufijo}</span>
+        <span className="whitespace-nowrap text-slate-500">vs período ant.</span>
       </span>
     );
   }
 
   return (
-    <span
-      className={`inline-flex items-center gap-0.5 text-xs font-semibold numeros-tabulares ${
-        esBueno ? "text-[#047857]" : "text-[#BE123C]"
-      }`}
-    >
-      {positivo ? (
-        <ArrowUpRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-      ) : (
-        <ArrowDownRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-      )}
-      {positivo ? `+${valor}` : valor}
-      {sufijo} <span className="font-normal text-slate-600">vs período anterior</span>
-    </span>
+    <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs">
+      <span
+        className={`inline-flex items-center gap-0.5 whitespace-nowrap font-semibold numeros-tabulares ${
+          esBueno ? "text-[#047857]" : "text-[#BE123C]"
+        }`}
+      >
+        {positivo ? (
+          <ArrowUpRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+        ) : (
+          <ArrowDownRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+        )}
+        {positivo ? `+${valor}` : valor}
+        {sufijo}
+      </span>
+      <span className="whitespace-nowrap font-normal text-slate-500">
+        vs período ant.
+      </span>
+    </div>
   );
 }
 
@@ -299,56 +305,56 @@ export function VistaDashboardSenior() {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="flex items-center justify-between gap-2 rounded-xl bg-rose-50 px-3 py-3 ring-1 ring-rose-200">
+                  <div className="flex flex-col justify-between gap-1.5 rounded-xl bg-rose-50 px-3.5 py-2.5 ring-1 ring-rose-200">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <AlertCircle
-                        className="h-4 w-4 shrink-0 text-[#BE123C]"
+                        className="h-3.5 w-3.5 shrink-0 text-[#BE123C]"
                         strokeWidth={1.75}
                       />
-                      <span className="text-[11px] font-semibold text-rose-900 leading-tight">
+                      <span className="truncate whitespace-nowrap text-[11px] font-semibold text-rose-900">
                         Urgencias
                       </span>
                     </div>
-                    <span className="font-mono text-base font-bold numeros-tabulares text-[#BE123C] whitespace-nowrap">
+                    <span className="font-mono text-lg font-bold numeros-tabulares text-[#BE123C] whitespace-nowrap">
                       {resumen.kpis_secundarios.urgencias_activas}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-50 px-3 py-3 ring-1 ring-indigo-200">
+                  <div className="flex flex-col justify-between gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2.5 ring-1 ring-indigo-200">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <Inbox className="h-4 w-4 shrink-0 text-indigo-700" strokeWidth={1.75} />
-                      <span className="text-[11px] font-semibold text-indigo-950 leading-tight">
+                      <Inbox className="h-3.5 w-3.5 shrink-0 text-indigo-700" strokeWidth={1.75} />
+                      <span className="truncate whitespace-nowrap text-[11px] font-semibold text-indigo-950">
                         En revisión
                       </span>
                     </div>
-                    <span className="font-mono text-base font-bold numeros-tabulares text-indigo-800 whitespace-nowrap">
+                    <span className="font-mono text-lg font-bold numeros-tabulares text-indigo-800 whitespace-nowrap">
                       {resumen.kpis_secundarios.en_revision ?? 0}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-3 ring-1 ring-emerald-200">
+                  <div className="flex flex-col justify-between gap-1.5 rounded-xl bg-emerald-50 px-3.5 py-2.5 ring-1 ring-emerald-200">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <FileCheck2
-                        className="h-4 w-4 shrink-0 text-[#047857]"
+                        className="h-3.5 w-3.5 shrink-0 text-[#047857]"
                         strokeWidth={1.75}
                       />
-                      <span className="text-[11px] font-semibold text-emerald-900 leading-tight">
+                      <span className="truncate whitespace-nowrap text-[11px] font-semibold text-emerald-900">
                         Listos SAC
                       </span>
                     </div>
-                    <span className="font-mono text-base font-bold numeros-tabulares text-[#047857] whitespace-nowrap">
+                    <span className="font-mono text-lg font-bold numeros-tabulares text-[#047857] whitespace-nowrap">
                       {resumen.kpis_secundarios.listos_para_sac}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EFF4FB] px-3 py-3 ring-1 ring-[#BFDBFE]">
+                  <div className="flex flex-col justify-between gap-1.5 rounded-xl bg-[#EFF4FB] px-3.5 py-2.5 ring-1 ring-[#BFDBFE]">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <Clock className="h-4 w-4 shrink-0 text-[#163A70]" strokeWidth={1.75} />
-                      <span className="text-[11px] font-semibold text-[#0F2342] leading-tight">
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-[#163A70]" strokeWidth={1.75} />
+                      <span className="truncate whitespace-nowrap text-[11px] font-semibold text-[#0F2342]">
                         SLA Prom.
                       </span>
                     </div>
-                    <span className="font-mono text-base font-bold numeros-tabulares text-[#163A70] whitespace-nowrap">
+                    <span className="font-mono text-lg font-bold numeros-tabulares text-[#163A70] whitespace-nowrap">
                       {resumen.kpis_secundarios.sla_promedio_horas} hs
                     </span>
                   </div>
@@ -376,7 +382,9 @@ export function VistaDashboardSenior() {
                   <div className="flex flex-col justify-between rounded-2xl border-l-4 border-[#163A70] bg-white p-5 ring-1 ring-slate-300/80 shadow-xs xl:col-span-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                        {resumen.kpi_principal.titulo}
+                        {resumen.kpi_principal.titulo
+                          .replace("RESOLUCION", "RESOLUCIÓN")
+                          .replace("PERIODO", "PERÍODO")}
                       </span>
                       <span
                         className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${

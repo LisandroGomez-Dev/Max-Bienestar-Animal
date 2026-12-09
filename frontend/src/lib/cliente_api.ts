@@ -18,6 +18,7 @@ const URL_BASE_API =
 const CLAVE_SESSION_STORAGE = "bienestar_animal_clave_equipo";
 
 const CACHE_CLIENTE = new Map<string, { datos: unknown; guardadoEn: number }>();
+const PROMESAS_EN_VUELO = new Map<string, Promise<unknown>>();
 let precargaIniciada = false;
 
 export function obtenerCacheCliente<T>(
@@ -155,64 +156,83 @@ async function solicitarAPI<T>(
   opciones: RequestInit = {},
   requiereAuth = true
 ): Promise<T> {
-  const headers = new Headers(opciones.headers || {});
-  if (requiereAuth) {
-    const clave = obtenerClaveEquipo();
-    if (!clave) {
-      if (typeof window !== "undefined" && !window.location.pathname.startsWith("/acceso")) {
+  const metodo = (opciones.method || "GET").toUpperCase();
+  const esGetDedup = metodo === "GET" && !opciones.signal;
+  const claveVuelo = `${requiereAuth ? "auth" : "pub"}:${ruta}`;
+  if (esGetDedup && PROMESAS_EN_VUELO.has(claveVuelo)) {
+    return PROMESAS_EN_VUELO.get(claveVuelo) as Promise<T>;
+  }
+
+  const ejecutar = async (): Promise<T> => {
+    const headers = new Headers(opciones.headers || {});
+    if (requiereAuth) {
+      const clave = obtenerClaveEquipo();
+      if (!clave) {
+        if (typeof window !== "undefined" && !window.location.pathname.startsWith("/acceso")) {
+          window.location.href = "/acceso";
+        }
+        throw new ErrorClienteAPI("Sesion no iniciada.", 401, "no_autorizado");
+      }
+      headers.set("X-Clave-Equipo", clave);
+    }
+
+    let respuesta: Response;
+    try {
+      respuesta = await fetch(`${URL_BASE_API}${ruta}`, {
+        ...opciones,
+        headers,
+        cache: "no-store",
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      const esRed =
+        err instanceof TypeError ||
+        /failed to fetch|load failed|networkerror|network/i.test(msg);
+      throw new ErrorClienteAPI(
+        esRed
+          ? "No se pudo conectar con el servidor. Verificá tu conexión o intentá nuevamente en unos segundos."
+          : msg || "Error de comunicación con el servidor.",
+        0,
+        "error_red"
+      );
+    }
+
+    if (!respuesta.ok) {
+      let detalle =
+        respuesta.status >= 500
+          ? "Ocurrió un error interno del servidor. Intentá nuevamente."
+          : `Error HTTP ${respuesta.status}`;
+      let codigo = "error_api";
+      try {
+        const cuerpo = await respuesta.json();
+        detalle = cuerpo.detalle || cuerpo.detail || detalle;
+        codigo = cuerpo.codigo || codigo;
+      } catch {
+        // mantener mensaje amigable
+      }
+      if (
+        respuesta.status === 401 &&
+        typeof window !== "undefined" &&
+        !window.location.pathname.startsWith("/acceso")
+      ) {
+        limpiarClaveEquipo();
         window.location.href = "/acceso";
       }
-      throw new ErrorClienteAPI("Sesion no iniciada.", 401, "no_autorizado");
+      throw new ErrorClienteAPI(detalle, respuesta.status, codigo);
     }
-    headers.set("X-Clave-Equipo", clave);
+
+    return (await respuesta.json()) as T;
+  };
+
+  if (!esGetDedup) {
+    return ejecutar();
   }
 
-  let respuesta: Response;
-  try {
-    respuesta = await fetch(`${URL_BASE_API}${ruta}`, {
-      ...opciones,
-      headers,
-      cache: "no-store",
-    });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "";
-    const esRed =
-      err instanceof TypeError ||
-      /failed to fetch|load failed|networkerror|network/i.test(msg);
-    throw new ErrorClienteAPI(
-      esRed
-        ? "No se pudo conectar con el servidor. Verificá tu conexión o intentá nuevamente en unos segundos."
-        : msg || "Error de comunicación con el servidor.",
-      0,
-      "error_red"
-    );
-  }
-
-  if (!respuesta.ok) {
-    let detalle =
-      respuesta.status >= 500
-        ? "Ocurrió un error interno del servidor. Intentá nuevamente."
-        : `Error HTTP ${respuesta.status}`;
-    let codigo = "error_api";
-    try {
-      const cuerpo = await respuesta.json();
-      detalle = cuerpo.detalle || cuerpo.detail || detalle;
-      codigo = cuerpo.codigo || codigo;
-    } catch {
-      // mantener mensaje amigable
-    }
-    if (
-      respuesta.status === 401 &&
-      typeof window !== "undefined" &&
-      !window.location.pathname.startsWith("/acceso")
-    ) {
-      limpiarClaveEquipo();
-      window.location.href = "/acceso";
-    }
-    throw new ErrorClienteAPI(detalle, respuesta.status, codigo);
-  }
-
-  return (await respuesta.json()) as T;
+  const promesa = ejecutar().finally(() => {
+    PROMESAS_EN_VUELO.delete(claveVuelo);
+  });
+  PROMESAS_EN_VUELO.set(claveVuelo, promesa);
+  return promesa;
 }
 
 export const clienteAPI = {
@@ -500,8 +520,7 @@ export const clienteAPI = {
     void Promise.allSettled([
       this.obtenerCatalogos(),
       this.listarReclamos({ limite: 150 }),
-      this.listarReclamos({ pendientes_envio_sac: true, limite: 1 }),
-      this.obtenerHistorialSimulador(),
+      this.listarReclamos({ pendientes_envio_sac: true, limite: 100 }),
     ]);
   },
 

@@ -139,9 +139,18 @@ export default function PaginaRecepcionSAC() {
   }, [cargarLista, refrescarContadores]);
 
   async function copiarInformeSAC(r: ReclamoItem) {
-    const texto =
+    const base =
       r.ultima_visita?.resumen_plan_entrega ||
       `Reclamo ${r.numero_contacto_sac} - ${r.ultima_visita?.descripcion_resolucion || ""}`;
+    const fechaSol = r.ultima_visita?.confirmado_por_jefe_en
+      ? formatearFechaHora(r.ultima_visita.confirmado_por_jefe_en)
+      : null;
+    const etiquetaFecha =
+      r.estado_codigo === "en_revision" ? "Fecha de pase a revisión" : "Fecha de solución";
+    const texto =
+      fechaSol && !base.toLowerCase().includes("fecha de soluc")
+        ? `${etiquetaFecha}: ${fechaSol}\n${base}`
+        : base;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(texto);
@@ -314,8 +323,16 @@ export default function PaginaRecepcionSAC() {
                           <span className="font-mono text-sm font-bold text-[#163A70]">
                             N° {r.numero_contacto_sac}
                           </span>
+                          {r.ultima_visita?.confirmado_por_jefe_en && (
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 ring-1 ring-slate-200">
+                              <Clock className="h-3 w-3 text-slate-500" strokeWidth={1.75} />
+                              {r.estado_codigo === "en_revision"
+                                ? `En revisión desde ${formatearFechaHora(r.ultima_visita.confirmado_por_jefe_en)}`
+                                : `Solucionado: ${formatearFechaHora(r.ultima_visita.confirmado_por_jefe_en)}`}
+                            </span>
+                          )}
                           {pestana === "enviados_sac" && (
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-[#047857] ring-1 ring-emerald-200">
+                            <span className="inline-flex whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-[#047857] ring-1 ring-emerald-200">
                               Enviado {formatearFechaHora(r.enviado_a_sac_en)}
                             </span>
                           )}

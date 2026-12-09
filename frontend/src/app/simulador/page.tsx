@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Activity,
   Bot,
@@ -34,6 +35,7 @@ import { clienteAPI, ErrorClienteAPI } from "@/lib/cliente_api";
 import type { HistorialSimuladorRespuesta } from "@/lib/tipos_dominio";
 
 export default function PaginaSimuladorWhatsApp() {
+  const router = useRouter();
   const [historial, setHistorial] = useState<HistorialSimuladorRespuesta | null>(
     null
   );
@@ -43,6 +45,12 @@ export default function PaginaSimuladorWhatsApp() {
   const [suspendido, setSuspendido] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mostrarTrazas, setMostrarTrazas] = useState(true);
+
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_MODO_DEMO !== "true") {
+      router.replace("/");
+    }
+  }, [router]);
   const [grabandoAudio, setGrabandoAudio] = useState(false);
   const [segundosGrabacion, setSegundosGrabacion] = useState(0);
   const finChatRef = useRef<HTMLDivElement | null>(null);
