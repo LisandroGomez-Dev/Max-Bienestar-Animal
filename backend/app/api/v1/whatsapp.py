@@ -15,7 +15,11 @@ from app.infraestructura.repositorios.unidad_de_trabajo import UnidadDeTrabajoSQ
 from app.nucleo.base_datos import obtener_sesion_bd
 from app.nucleo.cache_memoria import guardar_cache, invalidar_prefijo_cache, obtener_cache
 from app.nucleo.configuracion import obtener_configuracion
-from app.nucleo.limitador_tasa import logger_seguridad, obtener_ip_cliente
+from app.nucleo.limitador_tasa import (
+    enmascarar_telefono,
+    logger_seguridad,
+    obtener_ip_cliente,
+)
 from app.nucleo.seguridad import verificar_acceso_equipo, verificar_servicio_activo
 
 router = APIRouter()
@@ -289,6 +293,7 @@ async def recibir_webhook_meta(
         uow=UnidadDeTrabajoSQLAlchemy(sesion),
         mensajeria=adaptador_meta,
     )
+    config = obtener_configuracion()
 
     procesados = 0
     for entrada in datos.get("entry", []):
@@ -296,6 +301,12 @@ async def recibir_webhook_meta(
             mensajes = cambio.get("value", {}).get("messages", [])
             for msg in mensajes:
                 telefono = str(msg.get("from") or "").strip()[:MAX_TELEFONO_CHARS]
+                if telefono and not config.telefono_whatsapp_autorizado(telefono):
+                    logger_seguridad.warning(
+                        "whatsapp_numero_no_autorizado tel=%s",
+                        enmascarar_telefono(telefono),
+                    )
+                    continue
                 tipo = str(msg.get("type") or "text")
                 texto = ""
                 lat, lng = None, None

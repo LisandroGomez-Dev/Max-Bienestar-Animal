@@ -153,3 +153,13 @@ def test_normalizacion_variante_argentina_meta() -> None:
     assert _variante_argentina_whatsapp("5493795074605") == "54379155074605"
     assert _variante_argentina_whatsapp("5491155551234") == "54111555551234"
     assert _variante_argentina_whatsapp("16315551181") is None
+
+
+def test_lista_blanca_whatsapp_numeros_autorizados() -> None:
+    cfg = ConfiguracionAplicacion(whatsapp_numeros_autorizados="3795074605")
+    assert cfg.telefono_whatsapp_autorizado("3795074605")
+    assert cfg.telefono_whatsapp_autorizado("5493795074605")
+    assert cfg.telefono_whatsapp_autorizado("+54 9 379 507-4605")
+    assert cfg.telefono_whatsapp_autorizado("54379155074605")
+    assert not cfg.telefono_whatsapp_autorizado("5493794999999")
+    assert not cfg.telefono_whatsapp_autorizado("16315551181")

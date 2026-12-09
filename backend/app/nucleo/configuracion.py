@@ -39,6 +39,7 @@ class ConfiguracionAplicacion(BaseSettings):
     meta_whatsapp_phone_number_id: str = ""
     meta_whatsapp_verify_token: str = ""
     meta_whatsapp_app_secret: str = ""
+    whatsapp_numeros_autorizados: str = ""
 
     app_team_access_key: str = "demo-bienestar-2026"
     saas_admin_master_key: str = "admin-saas-dev-cambiar"
@@ -64,6 +65,42 @@ class ConfiguracionAplicacion(BaseSettings):
                 if equivalente not in origenes:
                     origenes.append(equivalente)
         return origenes
+
+    @staticmethod
+    def _normalizar_telefono_clave(telefono: str) -> str:
+        """Normaliza numeros argentinos/internacionales a digitos comparables (sin +54/9/15/0)."""
+        digitos = "".join(c for c in (telefono or "") if c.isdigit())
+        if not digitos:
+            return ""
+        if digitos.startswith("549") and len(digitos) == 13:
+            return digitos[3:]
+        if digitos.startswith("54") and len(digitos) == 14:
+            resto = digitos[2:]
+            if resto.startswith("1115"):
+                return "11" + resto[4:]
+            if len(resto) == 12 and resto[3:5] == "15":
+                return resto[:3] + resto[5:]
+        if digitos.startswith("54") and len(digitos) == 12:
+            return digitos[2:]
+        if digitos.startswith("0") and len(digitos) == 11:
+            return digitos[1:]
+        return digitos
+
+    def telefono_whatsapp_autorizado(self, telefono: str) -> bool:
+        """Valida si el numero entrante esta en WHATSAPP_NUMEROS_AUTORIZADOS (si se configuro)."""
+        crudo = (self.whatsapp_numeros_autorizados or "").strip()
+        if not crudo:
+            return True
+        permitidos = {
+            self._normalizar_telefono_clave(item)
+            for item in crudo.split(",")
+            if item.strip()
+        }
+        permitidos.discard("")
+        if not permitidos:
+            return True
+        clave = self._normalizar_telefono_clave(telefono)
+        return bool(clave and clave in permitidos)
 
     @property
     def es_postgresql(self) -> bool:
