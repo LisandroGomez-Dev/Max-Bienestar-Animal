@@ -1273,6 +1273,78 @@ class OrquestadorDeAgentesOperativos:
         norm_msg = normalizar_texto_clave(contenido_texto)
         es_parte_jornada = any(f in norm_msg for f in FRASES_PARTE_JORNADA)
 
+        palabras_msg = norm_msg.split()
+        claves_operativas = (
+            "caso",
+            "ruta",
+            "barrio",
+            "urgenc",
+            "hoy",
+            "categori",
+            "pendient",
+            "cerrar",
+            "cuanto",
+            "lista",
+            "sac",
+            "visita",
+            "perro",
+            "gato",
+            "animal",
+            "reclamo",
+            "ubicacion",
+            "mapa",
+            "direccion",
+            "telefono",
+            "protocolo",
+            "siguiente",
+            "parada",
+            "ayuda",
+            "nombre",
+            "llamas",
+            "quien",
+            "cierre",
+            "semana",
+            "mes",
+        )
+        saludos_puros = (
+            "hola",
+            "buen dia",
+            "buenos dias",
+            "buenas tardes",
+            "buenas noches",
+            "buenas",
+            "como estas",
+            "todo bien",
+            "gracias",
+            "muchas gracias",
+            "chau",
+            "adios",
+            "hasta manana",
+            "nos vemos",
+        )
+        if (
+            not es_parte_jornada
+            and len(palabras_msg) <= 6
+            and not any(ch.isdigit() for ch in norm_msg)
+            and not any(k in norm_msg for k in claves_operativas)
+            and any(s in norm_msg for s in saludos_puros)
+        ):
+            return RespuestaEspecialista(
+                nombre_agente=self.NOMBRE_ORQUESTADOR,
+                mensaje_texto=self._respaldo_conversacion_corto(
+                    contenido_texto=contenido_texto,
+                    es_primer_turno_del_dia=es_primer_turno_del_dia,
+                ),
+                herramientas_usadas=["conversacion_rapida_saludo"],
+                modelo_ia="deterministico_rapido",
+                tokens_entrada=0,
+                tokens_salida=0,
+                costo_usd=0.0,
+                latencia_ms=max(1, int((time.perf_counter() - inicio) * 1000)),
+                estado_traza="exito",
+                datos_interactivos=None,
+            )
+
         panorama = await self.agente_rutas.servicio_rutas.obtener_panorama_operativo_max()
         parte_jornada = (
             await self.agente_rutas.servicio_rutas.obtener_parte_jornada_hoy()

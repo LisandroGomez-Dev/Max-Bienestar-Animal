@@ -1,3 +1,7 @@
+import hashlib
+import hmac
+import json
+import time
 from pathlib import Path
 
 import pytest
@@ -163,3 +167,85 @@ def test_lista_blanca_whatsapp_numeros_autorizados() -> None:
     assert cfg.telefono_whatsapp_autorizado("54379155074605")
     assert not cfg.telefono_whatsapp_autorizado("5493794999999")
     assert not cfg.telefono_whatsapp_autorizado("16315551181")
+
+
+@pytest.mark.asyncio
+async def test_webhook_meta_deduplica_wamid_e_ignora_obsoletos(
+    cliente_api: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cfg = obtener_configuracion()
+    monkeypatch.setattr(cfg, "meta_whatsapp_app_secret", "secreto-webhook-test")
+
+    llamadas_envio: list[str] = []
+
+    async def _mock_enviar(self, identificador_telefono: str, texto: str, metadatos=None):
+        llamadas_envio.append(f"{identificador_telefono}:{texto}")
+        return {"messages": [{"id": "wamid.out"}]}
+
+    monkeypatch.setattr(AdaptadorWhatsAppMetaCloud, "enviar_mensaje_texto", _mock_enviar)
+
+    def _firmar(cuerpo: dict) -> tuple[bytes, dict[str, str]]:
+        raw = json.dumps(cuerpo).encode("utf-8")
+        firma = hmac.new(b"secreto-webhook-test", msg=raw, digestmod=hashlib.sha256).hexdigest()
+        return raw, {"X-Hub-Signature-256": f"sha256={firma}"}
+
+    ahora = int(time.time())
+    payload_dup = {
+        "entry": [
+            {
+                "changes": [
+                    {
+                        "value": {
+                            "messages": [
+                                {
+                                    "id": "wamid.dup.123",
+                                    "from": "5493795074605",
+                                    "timestamp": str(ahora),
+                                    "type": "text",
+                                    "text": {"body": "Hola"},
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+    raw1, h1 = _firmar(payload_dup)
+    r1 = await cliente_api.post("/api/v1/whatsapp/webhook", content=raw1, headers=h1)
+    assert r1.status_code == 200
+    assert r1.json()["mensajes_procesados"] == 1
+    assert len(llamadas_envio) == 1
+
+    r2 = await cliente_api.post("/api/v1/whatsapp/webhook", content=raw1, headers=h1)
+    assert r2.status_code == 200
+    assert r2.json()["mensajes_procesados"] == 0
+    assert len(llamadas_envio) == 1
+
+    payload_viejo = {
+        "entry": [
+            {
+                "changes": [
+                    {
+                        "value": {
+                            "messages": [
+                                {
+                                    "id": "wamid.viejo.999",
+                                    "from": "5493795074605",
+                                    "timestamp": str(ahora - 600),
+                                    "type": "text",
+                                    "text": {"body": "Hola viejo"},
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+    raw_v, h_v = _firmar(payload_viejo)
+    r3 = await cliente_api.post("/api/v1/whatsapp/webhook", content=raw_v, headers=h_v)
+    assert r3.status_code == 200
+    assert r3.json()["mensajes_procesados"] == 0
+    assert len(llamadas_envio) == 1

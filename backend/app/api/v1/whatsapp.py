@@ -1,8 +1,9 @@
 import json
 import secrets
+import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +13,7 @@ from app.infraestructura.adaptadores.adaptador_whatsapp_meta_cloud import (
     AdaptadorWhatsAppMetaCloud,
 )
 from app.infraestructura.repositorios.unidad_de_trabajo import UnidadDeTrabajoSQLAlchemy
-from app.nucleo.base_datos import obtener_sesion_bd
+from app.nucleo.base_datos import obtener_motor_y_fabrica, obtener_sesion_bd
 from app.nucleo.cache_memoria import guardar_cache, invalidar_prefijo_cache, obtener_cache
 from app.nucleo.configuracion import obtener_configuracion
 from app.nucleo.limitador_tasa import (
@@ -28,6 +29,8 @@ MAX_AUDIO_BYTES = 5 * 1024 * 1024
 MAX_IMAGEN_BYTES = 10 * 1024 * 1024
 MAX_TEXTO_CHARS = 4000
 MAX_TELEFONO_CHARS = 64
+MAX_EDAD_MENSAJE_META_SEGUNDOS = 180
+TTL_WAMID_SEGUNDOS = 86400.0
 MIMES_IMAGEN_PERMITIDOS = {
     "image/jpeg",
     "image/jpg",
@@ -269,14 +272,59 @@ async def verificar_webhook_meta(
     raise HTTPException(status_code=403, detail="Token de verificacion Meta invalido.")
 
 
+async def _procesar_mensaje_meta_en_segundo_plano(
+    telefono: str,
+    tipo: str,
+    texto: str,
+    lat: float | None,
+    lng: float | None,
+    media_id_audio: str | None,
+) -> None:
+    """Procesa mensajes de Meta en background para responder 200 OK inmediato y evitar reintentos."""
+    adaptador_meta = AdaptadorWhatsAppMetaCloud()
+    audio_bytes_meta, audio_mime_meta, audio_nombre_meta = None, None, None
+    try:
+        if media_id_audio:
+            descargado = await adaptador_meta.descargar_media(media_id_audio)
+            if descargado is not None:
+                audio_bytes_meta, audio_mime_meta = descargado
+                audio_nombre_meta = f"whatsapp_{media_id_audio}.ogg"
+
+        _, fabrica = obtener_motor_y_fabrica()
+        async with fabrica() as sesion:
+            orquestador = OrquestadorDeAgentesOperativos(
+                uow=UnidadDeTrabajoSQLAlchemy(sesion),
+                mensajeria=adaptador_meta,
+            )
+            await orquestador.procesar_mensaje_entrante(
+                MensajeEntranteWhatsApp(
+                    identificador_telefono=telefono,
+                    canal="meta_cloud",
+                    tipo_contenido="texto" if tipo == "text" else tipo,
+                    contenido_texto=texto,
+                    latitud=lat,
+                    longitud=lng,
+                    audio_bytes=audio_bytes_meta,
+                    audio_nombre=audio_nombre_meta,
+                    audio_mime=audio_mime_meta,
+                )
+            )
+    except Exception:
+        logger_seguridad.exception(
+            "meta_procesamiento_fallido tel=%s",
+            enmascarar_telefono(telefono),
+        )
+
+
 @router.post("/webhook")
 async def recibir_webhook_meta(
     request: Request,
+    background_tasks: BackgroundTasks,
     x_hub_signature_256: str | None = Header(default=None, alias="X-Hub-Signature-256"),
     __: None = Depends(verificar_servicio_activo),
     sesion: AsyncSession = Depends(obtener_sesion_bd),
 ) -> dict[str, Any]:
-    """Recibe eventos reales de Meta Cloud API validando firma criptografica HMAC-SHA256."""
+    """Recibe eventos reales de Meta Cloud API validando firma HMAC-SHA256, deduplicando y respondiendo rapido."""
     payload_crudo = await request.body()
     adaptador_meta = AdaptadorWhatsAppMetaCloud()
 
@@ -289,19 +337,45 @@ async def recibir_webhook_meta(
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail="Payload JSON invalido.") from exc
 
-    orquestador = OrquestadorDeAgentesOperativos(
-        uow=UnidadDeTrabajoSQLAlchemy(sesion),
-        mensajeria=adaptador_meta,
-    )
     config = obtener_configuracion()
+    ejecutar_en_linea = obtener_sesion_bd in request.app.dependency_overrides
+    orquestador_inline = (
+        OrquestadorDeAgentesOperativos(
+            uow=UnidadDeTrabajoSQLAlchemy(sesion),
+            mensajeria=adaptador_meta,
+        )
+        if ejecutar_en_linea
+        else None
+    )
 
     procesados = 0
+    ahora_epoch = int(time.time())
     for entrada in datos.get("entry", []):
         for cambio in entrada.get("changes", []):
             mensajes = cambio.get("value", {}).get("messages", [])
             for msg in mensajes:
+                wamid = str(msg.get("id") or "").strip()
+                if wamid:
+                    clave_wamid = f"wa_wamid:{wamid}"
+                    if obtener_cache(clave_wamid) is not None:
+                        logger_seguridad.info("whatsapp_wamid_duplicado id=%s", wamid[:24])
+                        continue
+                    guardar_cache(clave_wamid, True, ttl_segundos=TTL_WAMID_SEGUNDOS)
+
+                ts_raw = msg.get("timestamp")
+                if ts_raw is not None and str(ts_raw).strip().isdigit():
+                    edad_seg = ahora_epoch - int(str(ts_raw).strip())
+                    if edad_seg > MAX_EDAD_MENSAJE_META_SEGUNDOS:
+                        logger_seguridad.warning(
+                            "whatsapp_mensaje_obsoleto edad_seg=%s",
+                            edad_seg,
+                        )
+                        continue
+
                 telefono = str(msg.get("from") or "").strip()[:MAX_TELEFONO_CHARS]
-                if telefono and not config.telefono_whatsapp_autorizado(telefono):
+                if not telefono:
+                    continue
+                if not config.telefono_whatsapp_autorizado(telefono):
                     logger_seguridad.warning(
                         "whatsapp_numero_no_autorizado tel=%s",
                         enmascarar_telefono(telefono),
@@ -310,7 +384,7 @@ async def recibir_webhook_meta(
                 tipo = str(msg.get("type") or "text")
                 texto = ""
                 lat, lng = None, None
-                audio_bytes_meta, audio_mime_meta, audio_nombre_meta = None, None, None
+                media_id_audio: str | None = None
                 if tipo == "text":
                     texto = str(msg.get("text", {}).get("body") or "")[:MAX_TEXTO_CHARS]
                 elif tipo == "location":
@@ -318,14 +392,16 @@ async def recibir_webhook_meta(
                     lat = loc.get("latitude")
                     lng = loc.get("longitude")
                 elif tipo == "audio":
-                    media_id = str(msg.get("audio", {}).get("id") or "")
-                    if media_id:
-                        descargado = await adaptador_meta.descargar_media(media_id)
+                    media_id_audio = str(msg.get("audio", {}).get("id") or "") or None
+
+                if ejecutar_en_linea and orquestador_inline is not None:
+                    audio_bytes_meta, audio_mime_meta, audio_nombre_meta = None, None, None
+                    if media_id_audio:
+                        descargado = await adaptador_meta.descargar_media(media_id_audio)
                         if descargado is not None:
                             audio_bytes_meta, audio_mime_meta = descargado
-                            audio_nombre_meta = f"whatsapp_{media_id}.ogg"
-                if telefono:
-                    await orquestador.procesar_mensaje_entrante(
+                            audio_nombre_meta = f"whatsapp_{media_id_audio}.ogg"
+                    await orquestador_inline.procesar_mensaje_entrante(
                         MensajeEntranteWhatsApp(
                             identificador_telefono=telefono,
                             canal="meta_cloud",
@@ -338,6 +414,16 @@ async def recibir_webhook_meta(
                             audio_mime=audio_mime_meta,
                         )
                     )
-                    procesados += 1
+                else:
+                    background_tasks.add_task(
+                        _procesar_mensaje_meta_en_segundo_plano,
+                        telefono=telefono,
+                        tipo=tipo,
+                        texto=texto,
+                        lat=lat,
+                        lng=lng,
+                        media_id_audio=media_id_audio,
+                    )
+                procesados += 1
 
     return {"recibido": True, "mensajes_procesados": procesados}

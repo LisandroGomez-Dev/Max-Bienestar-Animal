@@ -30,7 +30,7 @@ class AdaptadorGeminiFlash(PuertoProveedorIA):
         self,
         api_key: str | None = None,
         modelo: str | None = None,
-        timeout_segundos: float = 10.0,
+        timeout_segundos: float = 8.0,
     ) -> None:
         config = obtener_configuracion()
         self.api_key = (api_key if api_key is not None else config.gemini_api_key).strip()
@@ -146,6 +146,8 @@ class AdaptadorGeminiFlash(PuertoProveedorIA):
         }
         if mime_respuesta:
             kwargs_cfg["response_mime_type"] = mime_respuesta
+        if hasattr(types, "ThinkingConfig"):
+            kwargs_cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
 
         config_gen = types.GenerateContentConfig(**kwargs_cfg)
 
@@ -159,7 +161,27 @@ class AdaptadorGeminiFlash(PuertoProveedorIA):
                 timeout=timeout_override or self.timeout_segundos,
             )
         except Exception as exc:
-            raise ErrorProveedorIANoDisponible(f"Fallo llamada a Gemini Flash: {exc}") from exc
+            if "thinking_config" in kwargs_cfg and "thinking" in str(exc).lower():
+                kwargs_sin_thinking = {
+                    k: v for k, v in kwargs_cfg.items() if k != "thinking_config"
+                }
+                try:
+                    respuesta = await asyncio.wait_for(
+                        cliente.aio.models.generate_content(
+                            model=self.modelo,
+                            contents=contents,
+                            config=types.GenerateContentConfig(**kwargs_sin_thinking),
+                        ),
+                        timeout=timeout_override or self.timeout_segundos,
+                    )
+                except Exception as exc2:
+                    raise ErrorProveedorIANoDisponible(
+                        f"Fallo llamada a Gemini Flash: {exc2}"
+                    ) from exc2
+            else:
+                raise ErrorProveedorIANoDisponible(
+                    f"Fallo llamada a Gemini Flash: {exc}"
+                ) from exc
 
         latencia_ms = int((time.perf_counter() - inicio) * 1000)
         texto = (getattr(respuesta, "text", None) or "").strip()
