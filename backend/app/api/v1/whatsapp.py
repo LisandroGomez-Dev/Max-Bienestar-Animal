@@ -300,7 +300,7 @@ async def _procesar_mensaje_meta_en_segundo_plano(
                 MensajeEntranteWhatsApp(
                     identificador_telefono=telefono,
                     canal="meta_cloud",
-                    tipo_contenido="texto" if tipo == "text" else tipo,
+                    tipo_contenido="texto" if tipo in {"text", "interactive"} else tipo,
                     contenido_texto=texto,
                     latitud=lat,
                     longitud=lng,
@@ -387,6 +387,12 @@ async def recibir_webhook_meta(
                 media_id_audio: str | None = None
                 if tipo == "text":
                     texto = str(msg.get("text", {}).get("body") or "")[:MAX_TEXTO_CHARS]
+                elif tipo == "interactive":
+                    inter = msg.get("interactive") or {}
+                    seleccion = inter.get("button_reply") or inter.get("list_reply") or {}
+                    texto = str(
+                        seleccion.get("id") or seleccion.get("title") or ""
+                    )[:MAX_TEXTO_CHARS]
                 elif tipo == "location":
                     loc = msg.get("location", {})
                     lat = loc.get("latitude")
@@ -405,7 +411,7 @@ async def recibir_webhook_meta(
                         MensajeEntranteWhatsApp(
                             identificador_telefono=telefono,
                             canal="meta_cloud",
-                            tipo_contenido="texto" if tipo == "text" else tipo,
+                            tipo_contenido="texto" if tipo in {"text", "interactive"} else tipo,
                             contenido_texto=texto,
                             latitud=lat,
                             longitud=lng,

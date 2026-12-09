@@ -13,6 +13,7 @@ from app.infraestructura.adaptadores.adaptador_almacenamiento import (
 from app.infraestructura.adaptadores.adaptador_whatsapp_meta_cloud import (
     AdaptadorWhatsAppMetaCloud,
     _variante_argentina_whatsapp,
+    construir_payloads_whatsapp,
 )
 from app.nucleo.configuracion import ConfiguracionAplicacion, obtener_configuracion
 
@@ -249,3 +250,150 @@ async def test_webhook_meta_deduplica_wamid_e_ignora_obsoletos(
     assert r3.status_code == 200
     assert r3.json()["mensajes_procesados"] == 0
     assert len(llamadas_envio) == 1
+
+
+def test_construir_payloads_whatsapp_interactivos_respetan_limites_meta() -> None:
+    p_modo = construir_payloads_whatsapp(
+        "5493795074605",
+        "Jefe, hoy hay 10 pendientes.",
+        {"tipo": "tarjeta_selector_modo_ruta", "recomendacion_diaria": {"barrio_nombre": "CENTRO"}},
+    )
+    assert len(p_modo) == 1
+    assert p_modo[0]["type"] == "interactive"
+    inter = p_modo[0]["interactive"]
+    assert inter["type"] == "button"
+    assert len(inter["header"]["text"]) <= 60
+    btns = inter["action"]["buttons"]
+    assert 1 <= len(btns) <= 3
+    for b in btns:
+        assert len(b["reply"]["title"]) <= 20
+
+    barrios = [
+        {"barrio_nombre": f"Barrio Largo Nombre Numero {i}", "total_casos": i, "urgentes": 1, "distancia_km": 2.5}
+        for i in range(1, 13)
+    ]
+    p_barrios = construir_payloads_whatsapp(
+        "5493795074605",
+        "Elegí barrio.",
+        {"tipo": "tarjeta_selector_barrios", "barrios": barrios},
+    )
+    assert len(p_barrios) == 1
+    rows = p_barrios[0]["interactive"]["action"]["sections"][0]["rows"]
+    assert len(rows) == 10
+    for row in rows:
+        assert len(row["title"]) <= 24
+        assert len(row["description"]) <= 72
+
+    paradas = [
+        {
+            "orden": i,
+            "numero_contacto_sac": f"625.00{i}",
+            "barrio_nombre": "CENTRO",
+            "direccion": "Junin 1234",
+            "urgente": i == 1,
+        }
+        for i in range(1, 9)
+    ]
+    texto_largo = "Ruta:\n" + ("Parada detalle muy largo en Google Maps. " * 35)
+    assert len(texto_largo) > 1024
+    p_ruta = construir_payloads_whatsapp(
+        "5493795074605",
+        texto_largo,
+        {"tipo": "tarjetas_ruta", "filtro_aplicado": "Barrio: CENTRO", "paradas": paradas},
+    )
+    assert len(p_ruta) == 2
+    assert p_ruta[0]["type"] == "text"
+    assert p_ruta[1]["type"] == "interactive"
+    assert p_ruta[1]["interactive"]["type"] == "list"
+    assert p_ruta[1]["interactive"]["action"]["sections"][0]["rows"][0]["id"] == "Tomamos todos los casos"
+
+    p_plan = construir_payloads_whatsapp(
+        "5493795074605",
+        "Borrador listo para cerrar.",
+        {
+            "tipo": "tarjeta_plan_entrega",
+            "estado_plan": "pendiente_confirmacion",
+            "numero_contacto_sac": "625.111",
+        },
+    )
+    assert len(p_plan) == 1
+    assert p_plan[0]["interactive"]["type"] == "button"
+    assert p_plan[0]["interactive"]["action"]["buttons"][0]["reply"]["id"] == "Si, confirmar cierre"
+
+
+@pytest.mark.asyncio
+async def test_webhook_meta_procesa_respuestas_interactivas_boton_y_lista(
+    cliente_api: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.aplicacion.agentes.orquestador_operativo import (
+        OrquestadorDeAgentesOperativos,
+        ResultadoOrquestacionTurno,
+    )
+
+    cfg = obtener_configuracion()
+    monkeypatch.setattr(cfg, "meta_whatsapp_app_secret", "secreto-inter-test")
+
+    recibidos: list[tuple[str, str]] = []
+
+    async def _mock_orquestador(self, mensaje):
+        recibidos.append((mensaje.tipo_contenido, mensaje.contenido_texto))
+        return ResultadoOrquestacionTurno(
+            id_traza="traza-test",
+            respuesta_texto="Ok",
+            agente_responsable="Orquestador",
+            estado_cierre_activo="sin_cierre",
+            trazas_turno=[],
+        )
+
+    monkeypatch.setattr(
+        OrquestadorDeAgentesOperativos,
+        "procesar_mensaje_entrante",
+        _mock_orquestador,
+    )
+
+    ahora = int(time.time())
+    payload = {
+        "entry": [
+            {
+                "changes": [
+                    {
+                        "value": {
+                            "messages": [
+                                {
+                                    "id": "wamid.btn.1",
+                                    "from": "5493795074605",
+                                    "timestamp": str(ahora),
+                                    "type": "interactive",
+                                    "interactive": {
+                                        "type": "button_reply",
+                                        "button_reply": {"id": "Por barrio", "title": "Por barrio"},
+                                    },
+                                },
+                                {
+                                    "id": "wamid.lst.2",
+                                    "from": "5493795074605",
+                                    "timestamp": str(ahora),
+                                    "type": "interactive",
+                                    "interactive": {
+                                        "type": "list_reply",
+                                        "list_reply": {"id": "Barrio CENTRO", "title": "CENTRO"},
+                                    },
+                                },
+                            ]
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+    raw = json.dumps(payload).encode("utf-8")
+    firma = hmac.new(b"secreto-inter-test", msg=raw, digestmod=hashlib.sha256).hexdigest()
+    resp = await cliente_api.post(
+        "/api/v1/whatsapp/webhook",
+        content=raw,
+        headers={"X-Hub-Signature-256": f"sha256={firma}"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["mensajes_procesados"] == 2
+    assert recibidos == [("texto", "Por barrio"), ("texto", "Barrio CENTRO")]
