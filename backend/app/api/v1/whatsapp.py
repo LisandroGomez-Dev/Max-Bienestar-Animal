@@ -12,6 +12,9 @@ from app.dominio.puertos.puerto_mensajeria import MensajeEntranteWhatsApp
 from app.infraestructura.adaptadores.adaptador_whatsapp_meta_cloud import (
     AdaptadorWhatsAppMetaCloud,
 )
+from app.infraestructura.adaptadores.adaptador_whatsapp_simulador import (
+    AdaptadorWhatsAppSimulador,
+)
 from app.infraestructura.repositorios.unidad_de_trabajo import UnidadDeTrabajoSQLAlchemy
 from app.nucleo.base_datos import obtener_motor_y_fabrica, obtener_sesion_bd
 from app.nucleo.cache_memoria import guardar_cache, invalidar_prefijo_cache, obtener_cache
@@ -131,6 +134,7 @@ async def enviar_mensaje_simulador(
 
     orquestador = OrquestadorDeAgentesOperativos(
         uow=UnidadDeTrabajoSQLAlchemy(sesion),
+        mensajeria=AdaptadorWhatsAppSimulador(),
     )
     resultado = await orquestador.procesar_mensaje_entrante(
         MensajeEntranteWhatsApp(

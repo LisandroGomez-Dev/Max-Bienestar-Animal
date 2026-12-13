@@ -28,6 +28,7 @@ def aislar_configuracion_pruebas(
     cfg = obtener_configuracion()
     monkeypatch.setattr(cfg, "supabase_service_role_key", "")
     monkeypatch.setattr(cfg, "gemini_api_key", "")
+    monkeypatch.setattr(cfg, "whatsapp_provider", "simulador")
     monkeypatch.setattr(cfg, "whatsapp_numeros_autorizados", "")
     monkeypatch.setattr(cfg, "ruta_almacenamiento_local", str(tmp_path / "evidencias"))
 

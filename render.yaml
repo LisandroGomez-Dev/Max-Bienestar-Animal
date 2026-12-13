@@ -27,5 +27,5 @@ services:
         sync: false
       - key: SUPABASE_BUCKET_EVIDENCIAS
         value: evidencias-visitas
-      - key: WHATSAPP_MODO
+      - key: WHATSAPP_PROVIDER
         value: simulador
