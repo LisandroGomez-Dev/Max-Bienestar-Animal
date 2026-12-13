@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { clienteAPI, guardarClaveEquipo } from "@/lib/cliente_api";
 
-const CLAVE_DEMO = "demo-bienestar-2026";
+const CLAVE_DEMO =
+  process.env.NEXT_PUBLIC_CLAVE_DEMO?.trim() || "bienestar1429";
 const MOSTRAR_BANDA_DEMO =
   process.env.NEXT_PUBLIC_MODO_DEMO === "true" ||
   process.env.NODE_ENV !== "production";
