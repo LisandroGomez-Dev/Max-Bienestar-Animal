@@ -146,7 +146,7 @@ class AdaptadorGeminiFlash(PuertoProveedorIA):
         }
         if mime_respuesta:
             kwargs_cfg["response_mime_type"] = mime_respuesta
-        if hasattr(types, "ThinkingConfig"):
+        if hasattr(types, "ThinkingConfig") and "2.5" in (self.modelo or ""):
             kwargs_cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
 
         config_gen = types.GenerateContentConfig(**kwargs_cfg)
@@ -161,7 +161,10 @@ class AdaptadorGeminiFlash(PuertoProveedorIA):
                 timeout=timeout_override or self.timeout_segundos,
             )
         except Exception as exc:
-            if "thinking_config" in kwargs_cfg and "thinking" in str(exc).lower():
+            err_lower = str(exc).lower()
+            if "thinking_config" in kwargs_cfg and (
+                "thinking" in err_lower or "invalid_argument" in err_lower
+            ):
                 kwargs_sin_thinking = {
                     k: v for k, v in kwargs_cfg.items() if k != "thinking_config"
                 }
