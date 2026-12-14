@@ -1,6 +1,8 @@
-# Bienestar Animal Agente
+# Bienestar Animal Agente (Max)
 
 Sistema operativo en la nube para gestión territorial de reclamos, cálculo de rutas diarias desde Base Operativa configurable, atención por WhatsApp con 4 agentes especializados en español (`Gemini Flash`) y Dashboard Ejecutivo Senior.
+
+**Demo en vivo:** https://max-bienestar-animal.vercel.app *(ingresá con el botón **Usar clave demo** o clave `bienestar1429` → menú **Simulador WhatsApp**)*
 
 ---
 
@@ -43,7 +45,7 @@ npm install
 npm run dev
 ```
 
-Ingresá a `http://localhost:3000/acceso` con la clave de demo por defecto (`demo-bienestar-2026`).
+Ingresá a `http://localhost:3000/acceso` con el botón **Usar clave demo** (clave `bienestar1429`).
 
 ---
 
