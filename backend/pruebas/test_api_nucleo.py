@@ -18,6 +18,9 @@ def _headers_saas() -> dict[str, str]:
 
 
 def _crear_excel_sac_bytes() -> bytes:
+    ahora = datetime.now(timezone.utc)
+    fecha_reciente_1 = (ahora - timedelta(days=10)).strftime("%d/%m/%Y 08:29:27")
+    fecha_reciente_2 = (ahora - timedelta(days=3)).strftime("%d/%m/%Y 11:08:15")
     wb = Workbook()
     ws = wb.active
     ws.append(
@@ -39,7 +42,7 @@ def _crear_excel_sac_bytes() -> bytes:
         [
             "623.419",
             "Reclamo",
-            "18/11/2026 08:29:27",
+            fecha_reciente_1,
             "Maltrato animal",
             "Venta de loros en mal estado.",
             "GALVAN",
@@ -54,7 +57,7 @@ def _crear_excel_sac_bytes() -> bytes:
         [
             "625.714",
             "Reclamo",
-            "30/11/2026 11:08:15",
+            fecha_reciente_2,
             "Maltrato animal",
             "Perro encerrado sin comida.",
             "LAS MIL VIVIENDAS",

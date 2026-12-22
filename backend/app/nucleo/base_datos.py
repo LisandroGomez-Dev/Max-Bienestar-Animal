@@ -1,3 +1,4 @@
+import ssl
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
@@ -18,32 +19,53 @@ class BaseORM(DeclarativeBase):
     """Clase base declarativa para todas las entidades de Bienestar Animal."""
 
 
-def _normalizar_url_async(url_base_datos: str) -> str:
-    """Asegura el driver async correcto y limpia parametros incompatibles con asyncpg."""
+def _separar_url_y_sslmode(url_base_datos: str) -> tuple[str, str | None]:
+    """Normaliza el driver async, extrae sslmode y limpia parametros incompatibles con asyncpg."""
     if url_base_datos.startswith("postgres://"):
         url_base_datos = url_base_datos.replace("postgres://", "postgresql+asyncpg://", 1)
     elif url_base_datos.startswith("postgresql://") and "+asyncpg" not in url_base_datos:
         url_base_datos = url_base_datos.replace("postgresql://", "postgresql+asyncpg://", 1)
 
+    sslmode: str | None = None
     if url_base_datos.startswith("postgresql+asyncpg://") and "?" in url_base_datos:
         base_url, query = url_base_datos.split("?", 1)
-        query_filtrada = [
-            (clave, valor)
-            for clave, valor in parse_qsl(query, keep_blank_values=True)
-            if clave.lower() != "pgbouncer"
-        ]
+        query_filtrada: list[tuple[str, str]] = []
+        for clave, valor in parse_qsl(query, keep_blank_values=True):
+            clave_lower = clave.lower()
+            if clave_lower == "pgbouncer":
+                continue
+            if clave_lower == "sslmode":
+                sslmode = valor.strip().lower()
+                continue
+            query_filtrada.append((clave, valor))
         url_base_datos = f"{base_url}?{urlencode(query_filtrada)}" if query_filtrada else base_url
 
-    return url_base_datos
+    return url_base_datos, sslmode
+
+
+def _normalizar_url_async(url_base_datos: str) -> str:
+    """Asegura el driver async correcto y limpia parametros incompatibles con asyncpg."""
+    url_normalizada, _ = _separar_url_y_sslmode(url_base_datos)
+    return url_normalizada
 
 
 def crear_motor_async(url_base_datos: str) -> AsyncEngine:
-    """Crea el motor SQLAlchemy async adaptado a Supabase Transaction Pooler o SQLite."""
-    url_normalizada = _normalizar_url_async(url_base_datos)
+    """Crea el motor SQLAlchemy async adaptado a PostgreSQL (Supabase/Aiven) o SQLite."""
+    url_normalizada, sslmode = _separar_url_y_sslmode(url_base_datos)
     argumentos_engine: dict[str, Any] = {"echo": False, "future": True}
 
     if url_normalizada.startswith("postgresql+asyncpg"):
-        argumentos_engine["connect_args"] = {"statement_cache_size": 0}
+        connect_args: dict[str, Any] = {"statement_cache_size": 0}
+        if sslmode in {"require", "prefer"}:
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            connect_args["ssl"] = ctx
+        elif sslmode in {"verify-ca", "verify-full"}:
+            connect_args["ssl"] = ssl.create_default_context()
+        elif sslmode == "disable":
+            connect_args["ssl"] = False
+        argumentos_engine["connect_args"] = connect_args
         argumentos_engine["pool_pre_ping"] = False
         argumentos_engine["pool_size"] = 5
         argumentos_engine["max_overflow"] = 10

@@ -104,8 +104,8 @@ class ConfiguracionAplicacion(BaseSettings):
 
     @property
     def es_postgresql(self) -> bool:
-        """Indica si la cadena de conexion apunta a PostgreSQL/Supabase."""
-        return self.database_url.startswith("postgresql")
+        """Indica si la cadena de conexion apunta a PostgreSQL/Supabase/Aiven."""
+        return self.database_url.startswith(("postgresql", "postgres://"))
 
     @property
     def es_produccion(self) -> bool:
