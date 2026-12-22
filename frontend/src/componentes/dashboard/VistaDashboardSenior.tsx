@@ -179,24 +179,25 @@ export function VistaDashboardSenior() {
               </h2>
             </div>
 
-            <div className="flex items-center gap-1 rounded-full bg-white p-1 ring-1 ring-slate-300/80 shadow-xs">
+            <div className="grid w-full grid-cols-3 gap-1 rounded-full bg-white p-1 ring-1 ring-slate-300/80 shadow-xs sm:inline-flex sm:w-auto">
               {(
                 [
-                  ["30d", "Últimos 30 días"],
-                  ["90d", "Últimos 3 meses"],
-                  ["180d", "Últimos 6 meses"],
+                  ["30d", "30 días"],
+                  ["90d", "3 meses"],
+                  ["180d", "6 meses"],
                 ] as const
               ).map(([valor, etiqueta]) => (
                 <button
                   key={valor}
                   type="button"
                   onClick={() => setRango(valor)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs transition-colors ${
+                  className={`whitespace-nowrap rounded-full px-2 py-1.5 text-[11px] transition-[transform,background-color,color] duration-150 ease-out active:scale-95 sm:px-3.5 sm:text-xs ${
                     rango === valor
                       ? "bg-[#0F2342] font-semibold text-white"
                       : "font-medium text-slate-700 hover:bg-slate-100"
                   }`}
                 >
+                  <span className="hidden sm:inline">Últimos </span>
                   {etiqueta}
                 </button>
               ))}
@@ -414,7 +415,7 @@ export function VistaDashboardSenior() {
                   </div>
 
                   {/* 5 KPIs Secundarios (8 columnas) */}
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 xl:col-span-8">
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5 xl:col-span-8">
                     <div className="flex flex-col justify-between rounded-2xl bg-white p-4 ring-1 ring-slate-300/80 shadow-xs">
                       <span className="text-xs font-semibold text-slate-700">
                         Total del período
@@ -460,7 +461,7 @@ export function VistaDashboardSenior() {
                       <DeltaEtiqueta valor={resumen.kpis_secundarios.delta_solucionados_pct} />
                     </div>
 
-                    <div className="flex flex-col justify-between rounded-2xl bg-white p-4 ring-1 ring-slate-300/80 shadow-xs">
+                    <div className="col-span-2 flex flex-col justify-between rounded-2xl bg-white p-4 ring-1 ring-slate-300/80 shadow-xs sm:col-span-1">
                       <span className="text-xs font-semibold text-slate-700">
                         Enviados al SAC
                       </span>
@@ -475,7 +476,7 @@ export function VistaDashboardSenior() {
                 </div>
 
                 {/* Nota 03 & 04: Grafico Principal con Titulo Conclusivo, Alto Contraste y Resumen Ejecutivo */}
-                <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-300/80 shadow-xs">
+                <div className="rounded-2xl bg-white p-3.5 ring-1 ring-slate-300/80 shadow-xs sm:p-5">
                   <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="text-xs font-semibold text-slate-600">
@@ -497,7 +498,7 @@ export function VistaDashboardSenior() {
                     </div>
                   </div>
 
-                  <div className="h-64 w-full">
+                  <div className="h-56 w-full sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={resumen.evolucion_mensual.meses}
@@ -701,69 +702,120 @@ export function VistaDashboardSenior() {
                             Todavía no hay envíos registrados en el SAC.
                           </p>
                         ) : (
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs">
-                              <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                                <tr>
-                                  <th className="px-3.5 py-2.5">N° SAC</th>
-                                  <th className="px-3.5 py-2.5">Zona y Categoría</th>
-                                  <th className="px-3.5 py-2.5">Estado</th>
-                                  <th className="px-3.5 py-2.5">Carga SAC</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-200/80">
-                                {resumen.resumen_gestion_sac.ultimos_enviados.map((u) => {
-                                  const esRev = u.estado_codigo === "en_revision";
-                                  return (
-                                    <tr
-                                      key={u.id}
-                                      className="even:bg-slate-50/50 transition-colors duration-150 hover:bg-[#EFF4FB]/70"
-                                    >
-                                      <td className="whitespace-nowrap px-3.5 py-3">
-                                        <span className="inline-flex items-center rounded-md bg-[#EFF4FB] px-2 py-0.5 font-mono text-xs font-bold text-[#0F2342] ring-1 ring-[#BFDBFE]">
-                                          {u.numero_contacto_sac}
-                                        </span>
-                                      </td>
-                                      <td className="px-3.5 py-3">
-                                        <p className="text-xs font-bold text-slate-900">
-                                          {u.barrio_nombre}
-                                        </p>
-                                        <p className="text-[11px] font-medium text-slate-600">
-                                          {u.categoria_nombre}
-                                        </p>
-                                      </td>
-                                      <td className="px-3.5 py-3">
+                          <>
+                            {/* Vista móvil en tarjetas sin scroll horizontal */}
+                            <div className="divide-y divide-slate-200/80 sm:hidden">
+                              {resumen.resumen_gestion_sac.ultimos_enviados.map((u) => {
+                                const esRev = u.estado_codigo === "en_revision";
+                                return (
+                                  <div key={u.id} className="space-y-1.5 p-3.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="inline-flex items-center rounded-md bg-[#EFF4FB] px-2 py-0.5 font-mono text-xs font-bold text-[#0F2342] ring-1 ring-[#BFDBFE]">
+                                        {u.numero_contacto_sac}
+                                      </span>
+                                      <span
+                                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${
+                                          esRev
+                                            ? "bg-indigo-100 text-indigo-900 ring-indigo-300"
+                                            : "bg-emerald-100 text-[#065F46] ring-emerald-300"
+                                        }`}
+                                      >
                                         <span
-                                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${
-                                            esRev
-                                              ? "bg-indigo-100 text-indigo-900 ring-indigo-300"
-                                              : "bg-emerald-100 text-[#065F46] ring-emerald-300"
+                                          className={`h-1.5 w-1.5 rounded-full ${
+                                            esRev ? "bg-indigo-600" : "bg-[#047857]"
                                           }`}
-                                        >
+                                        />
+                                        {u.estado_nombre}
+                                      </span>
+                                    </div>
+                                    <div>
+                                      <p className="text-xs font-bold text-slate-900">
+                                        {u.barrio_nombre}
+                                      </p>
+                                      <p className="text-[11px] font-medium text-slate-600">
+                                        {u.categoria_nombre}
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
+                                      <span className="truncate font-semibold text-slate-700">
+                                        {u.forma_cierre_sac}
+                                      </span>
+                                      <span className="shrink-0 font-mono text-[10px] font-medium text-slate-500">
+                                        {u.enviado_a_sac_en
+                                          ? new Date(u.enviado_a_sac_en).toLocaleDateString("es-AR")
+                                          : "—"}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            {/* Vista escritorio en tabla */}
+                            <div className="hidden overflow-x-auto sm:block">
+                              <table className="w-full text-left text-xs">
+                                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                                  <tr>
+                                    <th className="px-3.5 py-2.5">N° SAC</th>
+                                    <th className="px-3.5 py-2.5">Zona y Categoría</th>
+                                    <th className="px-3.5 py-2.5">Estado</th>
+                                    <th className="px-3.5 py-2.5">Carga SAC</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200/80">
+                                  {resumen.resumen_gestion_sac.ultimos_enviados.map((u) => {
+                                    const esRev = u.estado_codigo === "en_revision";
+                                    return (
+                                      <tr
+                                        key={u.id}
+                                        className="even:bg-slate-50/50 transition-colors duration-150 hover:bg-[#EFF4FB]/70"
+                                      >
+                                        <td className="whitespace-nowrap px-3.5 py-3">
+                                          <span className="inline-flex items-center rounded-md bg-[#EFF4FB] px-2 py-0.5 font-mono text-xs font-bold text-[#0F2342] ring-1 ring-[#BFDBFE]">
+                                            {u.numero_contacto_sac}
+                                          </span>
+                                        </td>
+                                        <td className="px-3.5 py-3">
+                                          <p className="text-xs font-bold text-slate-900">
+                                            {u.barrio_nombre}
+                                          </p>
+                                          <p className="text-[11px] font-medium text-slate-600">
+                                            {u.categoria_nombre}
+                                          </p>
+                                        </td>
+                                        <td className="px-3.5 py-3">
                                           <span
-                                            className={`h-1.5 w-1.5 rounded-full ${
-                                              esRev ? "bg-indigo-600" : "bg-[#047857]"
+                                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${
+                                              esRev
+                                                ? "bg-indigo-100 text-indigo-900 ring-indigo-300"
+                                                : "bg-emerald-100 text-[#065F46] ring-emerald-300"
                                             }`}
-                                          />
-                                          {u.estado_nombre}
-                                        </span>
-                                      </td>
-                                      <td className="px-3.5 py-3 text-[11px]">
-                                        <p className="font-semibold text-slate-800">
-                                          {u.forma_cierre_sac}
-                                        </p>
-                                        <p className="mt-0.5 font-mono text-[10px] font-medium text-slate-500">
-                                          {u.enviado_a_sac_en
-                                            ? new Date(u.enviado_a_sac_en).toLocaleDateString("es-AR")
-                                            : "—"}
-                                        </p>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
+                                          >
+                                            <span
+                                              className={`h-1.5 w-1.5 rounded-full ${
+                                                esRev ? "bg-indigo-600" : "bg-[#047857]"
+                                              }`}
+                                            />
+                                            {u.estado_nombre}
+                                          </span>
+                                        </td>
+                                        <td className="px-3.5 py-3 text-[11px]">
+                                          <p className="font-semibold text-slate-800">
+                                            {u.forma_cierre_sac}
+                                          </p>
+                                          <p className="mt-0.5 font-mono text-[10px] font-medium text-slate-500">
+                                            {u.enviado_a_sac_en
+                                              ? new Date(u.enviado_a_sac_en).toLocaleDateString("es-AR")
+                                              : "—"}
+                                          </p>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </>
                         )}
                       </div>
 

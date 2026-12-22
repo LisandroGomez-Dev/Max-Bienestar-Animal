@@ -83,7 +83,7 @@ export function BarraNavegacionEjecutiva({
               key={item.href}
               href={item.href}
               onClick={() => setMenuMovilAbierto(false)}
-              className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] transition-all duration-200 ${
+              className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] ${
                 activo
                   ? "bg-white font-semibold text-[#0F2342] shadow-sm"
                   : "font-medium text-slate-200 hover:bg-white/10 hover:text-white"
@@ -140,7 +140,7 @@ export function BarraNavegacionEjecutiva({
           type="button"
           onClick={() => setMenuMovilAbierto(true)}
           aria-label="Abrir menú"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 transition-[transform,background-color] duration-150 ease-out hover:bg-white/20 active:scale-95"
         >
           <Menu className="h-4 w-4" strokeWidth={1.75} />
           <span>Menú</span>
@@ -167,7 +167,7 @@ export function BarraNavegacionEjecutiva({
 
       {/* Area de contenido principal */}
       {children ? (
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
           <div className="mx-auto max-w-[1360px]">{children}</div>
         </main>
       ) : null}

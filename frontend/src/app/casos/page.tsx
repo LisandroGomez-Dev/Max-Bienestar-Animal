@@ -211,7 +211,7 @@ export default function PaginaCasos() {
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   href="/recepcion"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-[#047857] ring-1 ring-emerald-200 hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-[#047857] ring-1 ring-emerald-200 transition-[transform,background-color] duration-150 ease-out hover:bg-emerald-100 active:scale-[0.97]"
                 >
                   <Inbox className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>Recepción SAC</span>
@@ -222,7 +222,7 @@ export default function PaginaCasos() {
                   )}
                 </Link>
 
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-slate-800 ring-1 ring-slate-300/80 shadow-xs hover:bg-slate-50">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-slate-800 ring-1 ring-slate-300/80 shadow-xs transition-[transform,background-color] duration-150 ease-out hover:bg-slate-50 active:scale-[0.97]">
                   <FileSpreadsheet className="h-3.5 w-3.5 text-[#047857]" strokeWidth={1.75} />
                   <span>Importar Excel / CSV SAC</span>
                   <input
@@ -236,7 +236,7 @@ export default function PaginaCasos() {
                 <button
                   type="button"
                   onClick={() => setModalNuevoAbierto(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0F2342] px-4 py-2 text-xs font-semibold text-white hover:bg-[#163A70]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0F2342] px-4 py-2 text-xs font-semibold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-[#163A70] active:scale-[0.97]"
                 >
                   <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>Nuevo Reclamo</span>
@@ -268,10 +268,10 @@ export default function PaginaCasos() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="relative">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+              <div className="relative w-full sm:w-auto">
                 <Search
-                  className="pointer-events-none absolute left-3 top-2 h-3.5 w-3.5 text-slate-500"
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
                   strokeWidth={1.75}
                 />
                 <input
@@ -279,14 +279,14 @@ export default function PaginaCasos() {
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
                   placeholder="Buscar N° SAC, calle o texto..."
-                  className="w-72 rounded-full border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-500 focus:border-[#163A70] focus:outline-none"
+                  className="w-full rounded-full border border-slate-300 bg-white py-2 pl-8 pr-3 text-base text-slate-900 placeholder:text-slate-500 focus:border-[#163A70] focus:outline-none sm:w-72 sm:py-1.5 sm:text-xs"
                 />
               </div>
 
               <select
                 value={filtroEstado}
                 onChange={(e) => setFiltroEstado(e.target.value)}
-                className="rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-800"
+                className="w-full rounded-full border border-slate-300 bg-white px-3.5 py-2 text-base font-medium text-slate-800 sm:w-auto sm:py-1.5 sm:text-xs"
               >
                 <option value="">Todos los estados</option>
                 {catalogos?.estados.map((est) => (
@@ -298,7 +298,91 @@ export default function PaginaCasos() {
             </div>
 
             <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-300/80 shadow-xs">
-              <div className="overflow-x-auto">
+              {/* Vista móvil en tarjetas (sin scroll horizontal) */}
+              <div className="divide-y divide-slate-200/80 md:hidden">
+                {cargando ? (
+                  <p className="px-4 py-8 text-center text-xs font-medium text-slate-600">
+                    Cargando reclamos...
+                  </p>
+                ) : reclamos.length === 0 ? (
+                  <p className="px-4 py-8 text-center text-xs font-medium text-slate-600">
+                    No se encontraron reclamos con los filtros actuales.
+                  </p>
+                ) : (
+                  reclamos.map((r) => (
+                    <div key={r.id} className="space-y-2 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-xs font-bold text-[#163A70]">
+                            {r.numero_contacto_sac}
+                          </span>
+                          {r.requiere_respuesta_inmediata && (
+                            <span className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-[#BE123C] ring-1 ring-rose-200">
+                              Rta. Inmediata
+                            </span>
+                          )}
+                        </div>
+                        <BadgeEstado
+                          codigo={r.estado_codigo}
+                          nombre={r.estado_nombre}
+                        />
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          {r.categoria_nombre}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-700">
+                          <span className="font-semibold text-slate-900">
+                            {r.barrio_nombre || "Sin barrio"}
+                          </span>{" "}
+                          · {r.calle} {r.altura}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                        <div className="flex items-center gap-3">
+                          {r.telefono_extraido ? (
+                            <a
+                              href={`tel:${r.telefono_extraido}`}
+                              className="font-mono font-semibold text-[#163A70] underline decoration-[#BFDBFE] underline-offset-2"
+                            >
+                              {r.telefono_extraido}
+                            </a>
+                          ) : (
+                            <span className="font-mono text-slate-400">Sin tel.</span>
+                          )}
+                          <span className="text-slate-600">
+                            SAC:{" "}
+                            {r.enviado_a_sac_en ? (
+                              <strong className="text-[#047857]">Enviado</strong>
+                            ) : (
+                              <strong className="text-slate-800">Pendiente</strong>
+                            )}
+                          </span>
+                        </div>
+
+                        {r.estado_codigo === "en_revision" && (
+                          <button
+                            type="button"
+                            disabled={reactivandoId === r.id}
+                            onClick={() => manejarReactivarCaso(r.id)}
+                            className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-800 ring-1 ring-indigo-200 transition-[transform,background-color] duration-150 ease-out hover:bg-indigo-100 active:scale-95 disabled:opacity-50"
+                          >
+                            <RotateCcw className="h-3 w-3" strokeWidth={1.75} />
+                            <span>
+                              {reactivandoId === r.id ? "..." : "Reactivar"}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Vista escritorio en tabla */}
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-200 bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-slate-700">
                     <tr>
@@ -395,7 +479,7 @@ export default function PaginaCasos() {
 
       {modalNuevoAbierto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 ring-1 ring-slate-300 shadow-xl">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 ring-1 ring-slate-300 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">
                 Nuevo Reclamo (Carga Manual)
@@ -409,7 +493,7 @@ export default function PaginaCasos() {
               </button>
             </div>
             <form onSubmit={manejarCrearManual} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">
                     N° Contacto SAC
@@ -419,7 +503,7 @@ export default function PaginaCasos() {
                     value={nroSac}
                     onChange={(e) => setNroSac(e.target.value)}
                     placeholder="Ej. 625.810"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-slate-900"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-base text-slate-900 sm:text-xs"
                   />
                 </div>
                 <div>
@@ -429,7 +513,7 @@ export default function PaginaCasos() {
                   <select
                     value={catNombre}
                     onChange={(e) => setCatNombre(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900 sm:text-xs"
                   >
                     {catalogos?.categorias.map((c) => (
                       <option key={c.id} value={c.nombre}>
@@ -440,13 +524,13 @@ export default function PaginaCasos() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">Barrio</label>
                   <input
                     value={barrioNombre}
                     onChange={(e) => setBarrioNombre(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900 sm:text-xs"
                   />
                 </div>
                 <div>
@@ -455,7 +539,7 @@ export default function PaginaCasos() {
                     required
                     value={calle}
                     onChange={(e) => setCalle(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900 sm:text-xs"
                   />
                 </div>
                 <div>
@@ -463,7 +547,7 @@ export default function PaginaCasos() {
                   <input
                     value={altura}
                     onChange={(e) => setAltura(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900 sm:text-xs"
                   />
                 </div>
               </div>
@@ -476,7 +560,7 @@ export default function PaginaCasos() {
                   value={datosUbic}
                   onChange={(e) => setDatosUbic(e.target.value)}
                   placeholder="Ej. -27.4850, -58.8516 tel: 3794115076"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900 sm:text-xs"
                 />
               </div>
 
@@ -488,7 +572,7 @@ export default function PaginaCasos() {
                   rows={3}
                   value={descripcion}
                   onChange={(e) => setDescripcion(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900 sm:text-xs"
                 />
               </div>
 
@@ -501,17 +585,17 @@ export default function PaginaCasos() {
                 <span>Marcar como Respuesta Inmediata (urgencia)</span>
               </label>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setModalNuevoAbierto(false)}
-                  className="rounded-xl px-4 py-2 font-medium text-slate-700 hover:bg-slate-100"
+                  className="rounded-xl px-4 py-2 font-medium text-slate-700 transition-[transform,background-color] duration-150 ease-out hover:bg-slate-100 active:scale-[0.97]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#0F2342] px-4 py-2 font-semibold text-white hover:bg-[#163A70]"
+                  className="rounded-xl bg-[#0F2342] px-4 py-2 font-semibold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-[#163A70] active:scale-[0.97]"
                 >
                   Guardar Reclamo
                 </button>

@@ -71,8 +71,8 @@ export function ModalBaseOperativa({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl rounded-2xl bg-slate-100/80 p-1.5 ring-1 ring-slate-200/90 shadow-xl">
-        <div className="rounded-[14px] bg-white p-6">
+      <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-slate-100/80 p-1.5 ring-1 ring-slate-200/90 shadow-xl">
+        <div className="rounded-[14px] bg-white p-4 sm:p-6">
           <div className="flex items-start justify-between mb-4">
             <div className="flex items-center gap-2.5">
               <div className="h-9 w-9 rounded-xl bg-[#1B3B6F]/10 text-[#1B3B6F] flex items-center justify-center">
@@ -107,7 +107,7 @@ export function ModalBaseOperativa({
                 value={direccion}
                 onChange={(e) => setDireccion(e.target.value)}
                 placeholder="Ej. Base Bienestar Animal - Av. Armenia 2400"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1B3B6F] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-base text-slate-900 focus:border-[#1B3B6F] focus:bg-white focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -130,7 +130,7 @@ export function ModalBaseOperativa({
                   step="0.000001"
                   value={latitud}
                   onChange={(e) => setLatitud(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs numeros-tabulares text-slate-800"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-base numeros-tabulares text-slate-800 sm:text-xs"
                 />
               </div>
               <div>
@@ -142,7 +142,7 @@ export function ModalBaseOperativa({
                   step="0.000001"
                   value={longitud}
                   onChange={(e) => setLongitud(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs numeros-tabulares text-slate-800"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-base numeros-tabulares text-slate-800 sm:text-xs"
                 />
               </div>
             </div>
@@ -153,18 +153,18 @@ export function ModalBaseOperativa({
               </p>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={alCerrar}
-                className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 transition-[transform,background-color] duration-150 ease-out hover:bg-slate-100 active:scale-[0.97]"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={guardando}
-                className="rounded-xl bg-[#1B3B6F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#152E58] disabled:opacity-50"
+                className="rounded-xl bg-[#1B3B6F] px-4 py-2 text-xs font-semibold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-[#152E58] active:scale-[0.97] disabled:opacity-50"
               >
                 {guardando ? "Guardando..." : "Guardar Base Operativa"}
               </button>

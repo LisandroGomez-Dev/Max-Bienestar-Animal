@@ -232,21 +232,22 @@ export default function PaginaRecepcionSAC() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 rounded-full bg-white p-1 ring-1 ring-slate-300/80 shadow-xs">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+            <div className="grid w-full grid-cols-2 gap-1 rounded-full bg-white p-1 ring-1 ring-slate-300/80 shadow-xs sm:inline-flex sm:w-auto">
               <button
                 type="button"
                 onClick={() => setPestana("listos_sac")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-out active:scale-95 sm:px-4 sm:text-xs ${
                   pestana === "listos_sac"
                     ? "bg-[#047857] text-white"
                     : "text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                <Clock className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>Listos para cargar al SAC</span>
+                <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                <span className="hidden sm:inline">Listos para cargar al SAC</span>
+                <span className="sm:hidden">Listos SAC</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] numeros-tabulares ${
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] numeros-tabulares sm:px-2 ${
                     pestana === "listos_sac"
                       ? "bg-white/20 text-white"
                       : "bg-slate-100 text-slate-800"
@@ -259,16 +260,16 @@ export default function PaginaRecepcionSAC() {
               <button
                 type="button"
                 onClick={() => setPestana("enviados_sac")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-out active:scale-95 sm:px-4 sm:text-xs ${
                   pestana === "enviados_sac"
                     ? "bg-[#0F2342] text-white"
                     : "text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>Enviados al SAC</span>
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                <span className="truncate">Enviados al SAC</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] numeros-tabulares ${
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] numeros-tabulares sm:px-2 ${
                     pestana === "enviados_sac"
                       ? "bg-white/20 text-white"
                       : "bg-slate-100 text-slate-800"
@@ -279,9 +280,9 @@ export default function PaginaRecepcionSAC() {
               </button>
             </div>
 
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search
-                className="pointer-events-none absolute left-3 top-2 h-3.5 w-3.5 text-slate-500"
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
                 strokeWidth={1.75}
               />
               <input
@@ -289,7 +290,7 @@ export default function PaginaRecepcionSAC() {
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar N° SAC, calle o detalle..."
-                className="w-64 rounded-full border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-500 focus:border-[#163A70] focus:outline-none"
+                className="w-full rounded-full border border-slate-300 bg-white py-2 pl-8 pr-3 text-base text-slate-900 placeholder:text-slate-500 focus:border-[#163A70] focus:outline-none sm:w-64 sm:py-1.5 sm:text-xs"
               />
             </div>
           </div>
@@ -397,7 +398,7 @@ export default function PaginaRecepcionSAC() {
                     <button
                       type="button"
                       onClick={() => copiarInformeSAC(r)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-800 transition-[transform,background-color] duration-150 ease-out hover:bg-slate-200 active:scale-[0.97] sm:flex-none sm:py-1.5"
                     >
                       {copiadoId === r.id ? (
                         <>
@@ -417,7 +418,7 @@ export default function PaginaRecepcionSAC() {
                         type="button"
                         disabled={procesandoSacId === r.id}
                         onClick={() => marcarPasadoSAC(r)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#047857] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#065F46] disabled:opacity-50"
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#047857] px-4 py-2 text-xs font-semibold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-[#065F46] active:scale-[0.97] disabled:opacity-50 sm:flex-none sm:py-1.5"
                       >
                         <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
                         <span>
