@@ -55,7 +55,10 @@ def crear_motor_async(url_base_datos: str) -> AsyncEngine:
     argumentos_engine: dict[str, Any] = {"echo": False, "future": True}
 
     if url_normalizada.startswith("postgresql+asyncpg"):
-        connect_args: dict[str, Any] = {"statement_cache_size": 0}
+        connect_args: dict[str, Any] = {
+            "statement_cache_size": 0,
+            "timeout": 10,
+        }
         if sslmode in {"require", "prefer"}:
             ctx = ssl.create_default_context()
             ctx.check_hostname = False
@@ -66,7 +69,7 @@ def crear_motor_async(url_base_datos: str) -> AsyncEngine:
         elif sslmode == "disable":
             connect_args["ssl"] = False
         argumentos_engine["connect_args"] = connect_args
-        argumentos_engine["pool_pre_ping"] = False
+        argumentos_engine["pool_pre_ping"] = True
         argumentos_engine["pool_size"] = 5
         argumentos_engine["max_overflow"] = 10
         argumentos_engine["pool_recycle"] = 240

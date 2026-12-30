@@ -28,10 +28,23 @@ def test_crear_motor_async_configura_ssl_require_para_aiven() -> None:
         assert args[0] == "postgresql+asyncpg://avnadmin:pass@pg-demo.aivencloud.com:12345/defaultdb"
         connect_args = kwargs["connect_args"]
         assert connect_args["statement_cache_size"] == 0
+        assert connect_args["timeout"] == 10
+        assert kwargs["pool_pre_ping"] is True
         ctx = connect_args["ssl"]
         assert isinstance(ctx, ssl.SSLContext)
         assert ctx.check_hostname is False
         assert ctx.verify_mode == ssl.CERT_NONE
+
+
+def test_crear_motor_async_sqlite_conserva_connect_args_sin_opciones_asyncpg() -> None:
+    url_sqlite = "sqlite+aiosqlite:///:memory:"
+    with patch("app.nucleo.base_datos.create_async_engine") as mock_engine:
+        crear_motor_async(url_sqlite)
+        assert mock_engine.called
+        args, kwargs = mock_engine.call_args
+        assert args[0] == url_sqlite
+        assert kwargs["connect_args"] == {"check_same_thread": False}
+        assert "pool_pre_ping" not in kwargs
 
 
 def test_crear_motor_async_configura_ssl_verify_y_disable() -> None:
